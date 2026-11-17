@@ -22,7 +22,7 @@ To define a base path, define it in the configuration file like so:
 .. code:: toml
 
    [storage.base_names]
-   user_dir = "/home/user/
+   user_dir = "/home/user/"
    our_ftp = "ftp://our-ftp.com"
 
 You can then use ``base:BASE_PATH://file/path``, replacing ``BASE_PATH`` with one of the keys that you defined.

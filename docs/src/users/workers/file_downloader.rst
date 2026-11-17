@@ -1,7 +1,11 @@
 File Download Worker
 ====================
 
-Expects a :py:class:`pipeman.processing.payloads.NewFilePayload`.
+======= ==================================================================================================================
+Source  :py:class:`pipeman.programs.file_scan.file_scan.FileDownloadWorker`
+Input   :py:class:`pipeman.processing.payloads.NewFilePayload`
+Output  N/A
+======= ==================================================================================================================
 
 This worker downloads files from a remote source and sends them to a :doc:`../workflow`.
 

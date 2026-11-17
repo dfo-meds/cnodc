@@ -233,7 +233,7 @@ class RequirePermission:
         :param allow_auth_header_access: Allow authentication using an Authorization header
         """
 
-        if isinstance(required_permissions, (str, None, t.Sequence)):
+        if required_permissions is None or isinstance(required_permissions, (str, t.Sequence)):
             perms: list[str | AnyPermission] = []
             if isinstance(required_permissions, str):
                 perms.append(required_permissions)

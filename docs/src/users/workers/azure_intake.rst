@@ -1,6 +1,10 @@
 Azure Intake Worker
 ===================
 
+======= ==================================================================================================================
+Source  :py:class:`pipeman.programs.file_scan.file_queue.AzureQueueIntakeWorker`
+======= ==================================================================================================================
+
 This worker intakes files from the Azure Queue system.
 This is mostly designed to be used with Sarracenia for the moment.
 
@@ -13,13 +17,11 @@ Configuration
 
 .. confval:: AzureQueueWorker#azure_account_name
    :type: str
-   :required:
 
    The account name to connect with.
 
 .. confval:: AzureQueueWorker#azure_queue_name
    :type: str
-   :required:
 
    The name of the Azure Queue to connect to.
 

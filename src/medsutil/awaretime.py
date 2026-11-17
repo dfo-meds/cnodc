@@ -33,10 +33,12 @@ class AwareDateTime(datetime.datetime):
     ):
         tzinfo: datetime.tzinfo | None = cls._build_time_zone(tzinfo)
         if tzinfo is None:
-            dt = datetime.datetime(
-                year, month, day, hour, minute, second, microsecond, fold=fold
-            ).astimezone()
-            tzinfo = dt.tzinfo
+            try:
+                tzinfo = datetime.datetime(
+                    year, month, day, hour, minute, second, microsecond, fold=fold
+                ).astimezone().tzinfo
+            except OSError as ex:
+                raise OSError("Could not determine timezone of original time, likely because it is before the POSIX epoch.") from ex
         obj = super().__new__(
             cls, year, month, day, hour, minute, second, microsecond, tzinfo, fold=fold
         )

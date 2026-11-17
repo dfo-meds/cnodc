@@ -12,11 +12,14 @@ This controller monitors for changes in configuration and orchestrates workers.
 
 CONTROLLER
 - Work Runner Set A
+
   - Work Runner 1 -> Worker 1
   - Work Runner 2 - > Worker 2
   - ... (to quota)
+
 - Work Runner Set B
-- ... (one for each worker defined)
+
+   - ... (one for each worker defined)
 
 Its worth noting that sometimes "process" was used to describe a "worker" here.
 I've worked on cleaning up this terminology but instances of it linger.

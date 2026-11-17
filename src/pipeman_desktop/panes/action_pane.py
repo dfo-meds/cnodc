@@ -77,7 +77,7 @@ class ActionPane(BasePane):
         self._action_list.append_item(
             parent="",
             # TODO: better format action names?
-            values=(i18n.tr(action.name), action.object, action.value, action_id),
+            values=(i18n.tr(action.name), action.ref_object, action.value, action_id),
             iid=str(action_id),
             tags=("blocker" if action.is_blocker else "normal",),
         )

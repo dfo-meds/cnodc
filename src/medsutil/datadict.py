@@ -143,8 +143,7 @@ def ddo_property[AcceptType, GetType, StoreType, ExportType](
     sanitizer: _ManagedNameSanitizer[StoreType, ExportType] | None = None,
     order: int = 0,
 ) -> _ManagedNameProperty[AcceptType, GetType, StoreType, ExportType]:
-    """
-    Builds a managed property for a data dictionary object.
+    """Builds a managed property for a data dictionary object.
     :param managed_name: The key to store the value in the dictionary.
     :param coerce_set: A function to call when setting the value
     :param coerce_get: A function to call on the value retrieved before it is returned
@@ -230,8 +229,9 @@ class DataDictObject:
     @contextmanager
     def readonly_access(self) -> t.Generator[t.Self, t.Any]:
         """A context manager that allows modification of readonly properties while the context manager is active.
-        .. attention::
-            This function can bypass the normal validation rules for the data object. Use with create care.
+
+        .. warning::
+           This function can bypass the normal validation rules for the data object. Use with create care.
         """
         try:
             self._allow_readonly_access = True
@@ -241,8 +241,9 @@ class DataDictObject:
 
     def to_map(self) -> dict[str, t.Any]:
         """Returns the underlying dictionary for this object.
-        .. attention::
-            This returns a reference to the actual dictionary. Take care when modifying it or make a copy.
+
+        .. warning::
+           This returns a reference to the actual dictionary. Take care when modifying it or make a copy.
         """
         return self._data
 

@@ -21,22 +21,24 @@ class ByteSequenceReader:
 
     Example usage:
 
-    with open("very_big_file.dat", "rb") as h:
+    .. code:: python
 
-        # This streams bytes in 1 MiB chunks through the
-        # reader
-        def read_content():
-            while content := h.read(1024 * 1024):
-                yield content
+        with open("very_big_file.dat", "rb") as h:
 
-        # The reader only pulls the chunks as needed
-        reader = ByteSequenceReader(read_content())
+            # This streams bytes in 1 MiB chunks through the
+            # reader
+            def read_content():
+                while content := h.read(1024 * 1024):
+                    yield content
 
-        while line := reader.consume_line():
-            ... # do something with line
-            # note that the next chunk is only pulled when
-            # we don't have a line ending present in the
-            # current buffer
+            # The reader only pulls the chunks as needed
+            reader = ByteSequenceReader(read_content())
+
+            while line := reader.consume_line():
+                ... # do something with line
+                # note that the next chunk is only pulled when
+                # we don't have a line ending present in the
+                # current buffer
 
     """
 

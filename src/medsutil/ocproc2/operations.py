@@ -42,7 +42,7 @@ class OCProc2Action(dd.DataDictObject):
         return self.ACTION_NAME
 
     @property
-    def object(self) -> str:
+    def ref_object(self) -> str:
         raise NotImplementedError
 
     @property
@@ -109,7 +109,7 @@ class OCProc2Action(dd.DataDictObject):
 
 class RecordAction(OCProc2Action):
     @property
-    def object(self) -> str:
+    def ref_object(self) -> str:
         return "record"
 
 
@@ -274,7 +274,7 @@ class SetManualQCOutcome(OCProc2Action):
     actual_result: QCResult = dd.p_enum(QCResult)
 
     @property
-    def object(self) -> str:
+    def ref_object(self) -> str:
         return f"QC Test #{self.qc_index}"
 
     @property
@@ -301,7 +301,7 @@ class PathAction(OCProc2Action):
     path: str = dd.p_str()
 
     @property
-    def object(self) -> str:
+    def ref_object(self) -> str:
         return self.path
 
     def conflicts_with(self, action: OCProc2Action) -> bool:

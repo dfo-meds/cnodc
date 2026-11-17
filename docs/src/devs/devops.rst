@@ -6,7 +6,7 @@ Setup
 -----
 You can use the code editor of your choice. To get your project setup:
 
- ::
+.. code:: PowerShell
 
     git clone github.com:dfo-meds/cnodc cnodc
 
@@ -15,20 +15,11 @@ You can use the code editor of your choice. To get your project setup:
     cd cnodc
     pip install -r requirements/.req.devs.txt
 
-    pre-commit install
+    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 
-The pre-commit hooks installed take care of the following for you:
-
-- Validation of YAML and TOML files
-- Python validation
-- Ensuring merge conflicts are resolved before commit
-- Ensuring file send in a single new line
-- Ensuring linux-style new lines
-- Prevent you from committing to the main branch
-- Remove trailing whitespace
-- Run the bandit code report when you commit
-- Run the ruff linter and formatter on commit
-- Run the mypy type checker on commit
+    # here, I assume you're on Windows
+    [System.Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\Users\YOURNAME\.local\bin", "User")
+    $env:Path += ";C:\Users\YOURNAME\.local\bin"
 
 
 Coding
@@ -135,10 +126,11 @@ Pre-Pull Request Checklist
 
 1. Run ``git rebase main`` to ensure you have merged any changes to main since you started
 2. Run ``bandit -r src`` and address issues (high severity issues must be addressed, medium issues should be addressed - ``nosec`` flags should be used sparingly and only where an issue is clearly a false positive)
-2. Run ``python -m tests -C -L -I`` to ensure all the tests have passed (you can add ``-f`` to fail quickly) and that the code coverage is acceptable (minor coverage gaps where code is hard to test are acceptable).
-3. Run ``ruff check --fix`` and review any errors to resolve (you can prioritize readability over some errors, especially for ``SIM103`` and ``SIM102``).
-4. Run ``ruff format`` to format your code properly
-5. Open your pull request
+3. Run ``python -m tests -C -L -I`` to ensure all the tests have passed (you can add ``-f`` to fail quickly) and that the code coverage is acceptable (minor coverage gaps where code is hard to test are acceptable).
+4. Run ``ruff check --fix`` and review any errors to resolve (you can prioritize readability over some errors, especially for ``SIM103`` and ``SIM102``).
+5. Run ``ruff format`` to format your code properly
+6. Open your pull request
+
 
 Commit Message Template
 ```````````````````````
@@ -185,6 +177,7 @@ Senior developer responsibilities:
 * ``pip-audit`` should be run regularly against all Python dependencies
 * Docker container images should be checked regularly for updates (integrate ``trivy``)
 * TODO: we should enforce these better with pre-commit hooks and CI/CD workflow
+* TODO: add notes on documentation publishing routine
 
 
 References

@@ -17,8 +17,7 @@ from pipeman.processing.queue_worker import QueueItemResult
 from pipeman.processing.workflow import FilePayload
 from pipeman.programs.erddap import ErddapController
 
-REF_TIME = awaretime.AwareDateTime(1950, 1, 1, 0, 0, 0)
-
+REF_TIME = awaretime.AwareDateTime(1950, 1, 1, 0, 0, 0, tzinfo="Etc/UTC")
 
 METADATA_KEYS = {
     "% Device": ("device__appareil", "string", ""),

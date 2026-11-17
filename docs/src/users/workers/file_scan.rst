@@ -1,6 +1,10 @@
 File Scanner
 ============
 
+======= ==================================================================================================================
+Source  :py:class:`pipeman.programs.file_scan.file_scan.FileScanTask`
+======= ==================================================================================================================
+
 This scheduled task checks a location that is compatible with the :doc:`../storage`
 for new files regularly and queues them for downloader by the :doc:`file_downloader`
 which will intake them into the given workflow.
@@ -13,13 +17,11 @@ Configuration
 -------------
 .. confval:: FileScanTask#scan_target
    :type: str
-   :required:
 
    The path to scan for new files, in a form that the :doc:`../storage` will understand.
 
 .. confval:: FileScanTask#workflow_name
    :type: str
-   :required:
 
    The workflow name to queue new files in.
 
@@ -31,7 +33,7 @@ Configuration
 
 .. confval:: FileScanTask#pattern
    :type: str
-   :default: *
+   :default: (all files matched)
 
    A POSIX-style (aka glob) pattern that files must match.
    Note that :py:func:`fnmatch.fnmatch` is used to assess if names match the given pattern.

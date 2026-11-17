@@ -6,6 +6,7 @@ Workers
    :caption: Contents:
 
    azure_intake
+   decoder
    file_downloader
    file_scan
    queue

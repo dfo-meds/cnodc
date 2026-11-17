@@ -41,12 +41,12 @@ class BaseWorker(CachedObjectMixin, InstrumentedObject):
     Sub-classes should typically implement the _run() method with a loop that uses the continue_loop()
     function to check if it should continue, e.g.:
 
-    ```
-      def __run(self):
-        while self.continue_loop():
-          # do stuff
-          pass
-    ```
+    .. code:: python
+
+       def __run(self):
+          while self.continue_loop():
+              # do stuff
+              pass
 
     This will ensure the _run function returns appropriately. It should also catch and handle any errors
     that would not prevent the worker from continuing onto the next iteration.

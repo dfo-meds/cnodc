@@ -9,14 +9,14 @@ from gcflask.datatables import DataQuery, DataTable, ObjectProperty
 from gcflask.datatables.table import ActionListColumn
 from gcflask.forms import GCFlaskForm, SubmitField
 from gcflask.i18n_url import MultiLanguageBlueprint
-from gcflask.security import require_permission
+from gcflask.security import security_check
 from gcflask.user import current_user
 
 datasets = MultiLanguageBlueprint("datasets", __name__)
 
 
 @datasets.route("/datasets")
-@require_permission("datasets.view")
+@security_check("datasets.view")
 def list_datasets():
     links = []
     if current_user().require_all("dmd.datasets.create"):
@@ -32,18 +32,18 @@ def list_datasets():
 
 
 @datasets.route("/datasets/_ajax", methods=["POST", "GET"])
-@require_permission("datasets.view", check_referrer=False)
+@security_check("datasets.view", check_referrer=False)
 def list_datasets_ajax():
     return _datasets_table().build_ajax()
 
 
 @datasets.route("/datasets/new", methods=["POST", "GET"])
-@require_permission("datasets.create")
+@security_check("datasets.create")
 def create_dataset(): ...
 
 
 @datasets.route("/datasets/<int:dataset_id>")
-@require_permission("datasets.view")
+@security_check("datasets.view")
 def view_dataset(dataset_id: int): ...
 
 
@@ -77,17 +77,17 @@ def view_formatted_metadata_for_env(
 
 
 @datasets.route("/datasets/<int:dataset_id>/edit", methods=["POST", "GET"])
-@require_permission("datasets.edit")
+@security_check("datasets.edit")
 def edit_dataset(dataset_id: int): ...
 
 
 @datasets.route("/api/datasets/create", methods=["POST"])
-@require_permission("datasets.create")
+@security_check("datasets.create")
 def create_dataset_api(): ...
 
 
 @datasets.route("/datasets/<int:dataset_id>/copy", methods=["POST", "GET"])
-@require_permission("datasets.create")
+@security_check("datasets.create")
 def copy_dataset(dataset_id: int):
     ds = Dataset.find_by_id(dataset_id)
     if ds is None:
@@ -108,14 +108,14 @@ class ConfirmCopyForm(GCFlaskForm):
 
 
 @datasets.route("/datasets/<int:dataset_id>/edit-metadata", methods=["POST", "GET"])
-@require_permission("datasets.edit")
+@security_check("datasets.edit")
 def edit_dataset_metadata(dataset_id: int): ...
 
 
 @datasets.route(
     "/datasets/<int:dataset_id>/edit-metadata/<display_group>", methods=["POST", "GET"]
 )
-@require_permission("datasets.edit")
+@security_check("datasets.edit")
 def edit_dataset_metadata_for_group(dataset_id: int, display_group: str): ...
 
 

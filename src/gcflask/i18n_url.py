@@ -97,10 +97,12 @@ class BilingualRule(Rule):
     ignore_languages set will NEVER be chosen for those languages. In practice, we can use this to make
     language-specific Rules, e.g.:
 
-    @app.route("/accueil", accept_languages="fr")   # Only used when the language is FR
-    @app.route("/home", ignore_languages="fr")      # Not used when the language is FR
-    def home():
-        return "homepage"
+    .. code:: python
+
+       @app.route("/accueil", accept_languages="fr")   # Only used when the language is FR
+       @app.route("/home", ignore_languages="fr")      # Not used when the language is FR
+       def home():
+           return "homepage"
 
     To ensure at least one route is viable for each endpoint, it is recommended to put the default language as one
     which ignores all the other languages which have their URLs set specifically as given in the example above where

@@ -21,9 +21,11 @@ def cached_method[**P, Q](
 
     Use this as a decorator:
 
-    @cached_method
-    def my_method(self):
-        ...
+    .. code:: python
+
+        @cached_method
+        def my_method(self):
+            ...
 
     :param func: The function to wrap (or None to get a wrapper back).
     :param limit_args: If provided, a set of the argument indexes which are used as a caching key (default all of them).

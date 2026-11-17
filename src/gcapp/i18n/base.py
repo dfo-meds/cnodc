@@ -444,11 +444,15 @@ def i18n_sort_key[T](
 
     The sort key is determined by:
     - if key is specified:
+
       - if key is callable, it will be called with x as an argument and the result treated as x
       - otherwise, it will be used as an index on x to get a new value for x
+
     - if x is a mapping
+
       - if any of the entries in language_order is set and non-empty, the value of x is set to the first one
       - otherwise one of the keys of x is chosen
+
     - if ignore_case is specified (and x is not None), then x is lower-cased
     - the result is the sort key
 
