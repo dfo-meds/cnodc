@@ -2,14 +2,16 @@ import typing as t
 
 import medsutil.datadict as dd
 from medsutil.exceptions import CodedError
-from medsutil.ocproc2 import (
+from medsutil.ocproc2.elements import (
     AbstractElement,
+    SingleElement,
+)
+from medsutil.ocproc2.structures import (
     BaseRecord,
     MessageType,
     ParentRecord,
     QCResult,
-    RecordSet,
-    SingleElement,
+    RecordSet
 )
 from medsutil.ocproc2.history import ActionType, Organization
 from medsutil.ocproc2.util import set_working_quality

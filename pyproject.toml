@@ -61,6 +61,9 @@ pipeman = [
     "azure-storage-blob",
     "azure-storage-file-share",
     "pybufrkit",
+
+    # pybufrkit doesn't have the correct dependency for this yet
+    "bitstring < 5.0.0",
 ]
 
 [dependency-groups]

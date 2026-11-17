@@ -25,9 +25,7 @@ class NODBDecodeLoadWorker(WorkflowWorker):
                 "queue_name": None,
                 "next_queue": "workflow_continue",
                 "failure_queue": "decode_failure",
-                "processing_level": "UNKNOWN",
                 "error_directory": None,
-                "default_metadata": {},
                 "decoder_class": None,
                 "decode_kwargs": {},
                 "allow_reprocessing": False,
@@ -104,7 +102,8 @@ class NODBDecodeLoadWorker(WorkflowWorker):
 
     def _decoder(self) -> BaseCodec:
         cls = dynamic_object(self.get_config("decoder_class", "", coerce=str))
-        decoder = cls(halt_flag=self._halt_flag)
+        kwargs = self.get_config("decode_kwargs", default={})
+        decoder = cls(halt_flag=self._halt_flag, **kwargs)
         if not decoder.is_decoder:
             raise CNODCError(
                 f"Specified codec [{cls.__name__}] is not a decoder", "NODB-LOAD", 1002

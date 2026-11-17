@@ -442,19 +442,28 @@ class ParentRecord(BaseRecord):
         )
 
 
+class RecordList(LazyLoadList[dict, ChildRecord]):
+
+    def _load_item(self, item: dict) -> ChildRecord:
+        return ChildRecord.build_from_mapping(item)
+
+    def _unload_item(self, item: ChildRecord) -> dict:
+        return item.to_mapping()
+
+
 class RecordSet:
     __slots__ = ("_metadata", "_qc_info", "_records")
 
     def __init__(self):
         self._metadata: ElementMap | None = None
         self._qc_info: QCInfoMap | None = None
-        self._records: LazyLoadList[ChildRecord] | None = None
+        self._records: RecordList | None = None
 
     @property
-    def records(self) -> LazyLoadList[ChildRecord]:
+    def records(self) -> RecordList:
         if self._records is None:
-            self._records = LazyLoadList(ChildRecord.build_from_mapping)
-        return t.cast(LazyLoadList[ChildRecord], self._records)
+            self._records = RecordList()
+        return t.cast(RecordList, self._records)
 
     @property
     def qc_info(self) -> QCInfoMap | None:

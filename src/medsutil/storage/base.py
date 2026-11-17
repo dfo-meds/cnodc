@@ -18,8 +18,8 @@ from medsutil.awaretime import AwareDateTime
 from medsutil.byteseq import ByteSequenceReader
 from medsutil.cached import CachedObjectMixin
 from medsutil.halts import DummyHaltFlag, HaltFlag
-from medsutil.storage import StorageTier, interface
-from medsutil.storage.interface import FeatureFlag, StatResult, StorageError
+from medsutil.storage import interface
+from medsutil.storage.interface import FeatureFlag, StatResult, StorageError, StorageTier
 
 
 def _convert_local_error(ex):
