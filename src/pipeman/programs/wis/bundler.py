@@ -25,7 +25,7 @@ class WISMessageBundleWorker(ScheduledTask):
                 raise CodedError("Directory does not exist", 1000, code_space="WIS-BUNDLER")
             temp_file = self.temp_dir() / "bundle"
             current_size = 0
-            copied_ids = []
+            copied: list[WISIncomingMessage] = []
             with self.nodb as db:
                 with open(temp_file, "wb") as temp:
                     for idx, unbundled in enumerate(WISIncomingMessage.find_unbundled(db)):
@@ -39,9 +39,10 @@ class WISMessageBundleWorker(ScheduledTask):
                                 self.breakpoint()
                         temp.write(b"\n\n")
                         current_size += 2
-                        copied_ids.append(unbundled.message_uuid)
+                        copied.append(unbundled)
                         if current_size >= max_size:
                             break
+                self.breakpoint()
                 file_handle = dir_handle.child(f"gts-{AwareDateTime.utcnow().strftime('%Y%m%d_%H%M%S')}")
                 if dir_handle.supports_feature(FeatureFlag.FAST_MOVE):
                     temp_handle = dir_handle.child(".temp-gts")
@@ -49,3 +50,7 @@ class WISMessageBundleWorker(ScheduledTask):
                     temp_handle.rename(file_handle)
                 else:
                     file_handle.upload(temp_file)
+                for copied_message in copied:
+                    copied_message.bundled = 1
+                    db.upsert(copied_message)
+                db.commit()

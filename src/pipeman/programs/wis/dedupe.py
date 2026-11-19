@@ -1,10 +1,7 @@
 import hashlib
 import pathlib
 
-from autoinject import injector, auto
-
 from medsutil.awaretime import AwareDateTime
-from medsutil.storage import StorageController
 from nodb.wis import WISIncomingMessage
 from pipeman.processing.payload_worker import FileWorkflowWorker
 from pipeman.processing.payloads import FilePayload
@@ -39,7 +36,8 @@ class WISMessageDeduplicationWorker(FileWorkflowWorker):
             header = ""
             if pos != -1:
                 header = content[:pos].decode("ascii", "replace")
-                content = content[pos + 1:]
+                # Same stripping as the WISMessageParser does for consistency
+                content = content[pos + 1:].strip(b" \r\n\t\x03\x04\x00")
             return header, content
 
     def is_duplicate(self, header: str, content: bytes, content_hash: str) -> bool:

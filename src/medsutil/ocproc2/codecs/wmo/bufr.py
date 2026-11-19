@@ -21,10 +21,8 @@ from pybufrkit.templatedata import (
 
 from medsutil import awaretime, ocproc2
 from medsutil.awaretime import AwareDateTime
-from medsutil.byteseq import ByteSequenceReader
 from medsutil.dynamic import dynamic_object
 from medsutil.ocproc2 import MessageType, ParentRecord
-from medsutil.ocproc2.codecs.base import DecodeResult
 from medsutil.ocproc2.codecs.gts import GtsSubDecoder
 from medsutil.ocproc2.codecs.ops import (
     ContextInstruction,
@@ -38,7 +36,6 @@ from medsutil.ocproc2.codecs.ops import (
     ScaleFactorInstruction,
     SingleValueInstruction,
     SkipDecodeInstruction,
-    SkipDecodeInterrupt,
     ValueMappedInstruction,
 )
 from medsutil.ocproc2.history import ActionType
@@ -235,44 +232,20 @@ class Bufr4Decoder(GtsSubDecoder):
 
     def decode_from_bytes(
         self,
-        reader: ByteSequenceReader,
+        content: bytes,
         header: str,
-        skip_decode: bool,
         received_date: AwareDateTime | None = None,
-    ) -> DecodeResult:
-        content = bytearray()
-        try:
-            reader.consume(4)
-            message_length = int.from_bytes(reader.consume(3), "big")
-            bufr_version = int(reader.consume(1)[0])
-            content.extend(b"BUFR")
-            content.extend(message_length.to_bytes(3, "big"))
-            content.extend(bufr_version.to_bytes(1, "big"))
-            content.extend(reader.consume(message_length - 8))
-            original_data = header.encode("ascii") + b"\n" + content
-            if skip_decode:
-                return DecodeResult(skipped=True, original=original_data)
-            if bufr_version != 4:
-                raise CNODCError("Only BUFR4 is supported", "BUFR_DECODE", 2000)
-            rdate = AwareDateTime.utcnow() if received_date is None else received_date
-            instance = _Bufr4Decoder(self.bufr_tables, header, content)
-            return DecodeResult(
-                records=[
-                    x
-                    for x in instance.convert_to_records(
-                        self.calculate_gts_header_date(header, rdate)
-                    )
-                ],
-                original=original_data,
+    ) -> list[ParentRecord]:
+        if int(content[7]) != 4:
+            raise CNODCError("Only BUFR4 is supported", "BUFR_DECODE", 2000)
+        rdate = AwareDateTime.utcnow() if received_date is None else received_date
+        instance = _Bufr4Decoder(self.bufr_tables, header, content)
+        return [
+            x
+            for x in instance.convert_to_records(
+                self.calculate_gts_header_date(header, rdate)
             )
-        except SkipDecodeInterrupt:
-            return DecodeResult(
-                skipped=True, original=header.encode("ascii") + b"\n" + content
-            )
-        except Exception as ex:
-            return DecodeResult(
-                exc=ex, original=header.encode("ascii") + b"\n" + content
-            )
+        ]
 
 
 class EncodeElement:

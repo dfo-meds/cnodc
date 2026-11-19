@@ -1,10 +1,8 @@
 import typing as t
 
 from medsutil.awaretime import AwareDateTime
-from medsutil.byteseq import ByteSequenceReader
 from medsutil.exceptions import CodedError, with_exception_note
 from medsutil.ocproc2 import ChildRecord, ParentRecord, RecordSet, SingleElement
-from medsutil.ocproc2.codecs.base import DecodeResult
 from medsutil.ocproc2.codecs.gts import GtsSubDecoder
 from medsutil.ocproc2.history import ActionType
 
@@ -20,24 +18,13 @@ class AsciiDecoder(GtsSubDecoder):
 
     def decode_from_bytes(
         self,
-        reader: ByteSequenceReader,
+        content: bytes,
         header: str,
-        skip_decode: bool,
         received_date: AwareDateTime | None = None,
-    ) -> DecodeResult:
-        body = reader.consume_until(b"=", include_target=True)
-        original_data = header.encode("ascii") + b"\n" + body
-        if skip_decode:
-            return DecodeResult(skipped=True, original=original_data)
-        try:
-            return DecodeResult(
-                records=self.decode_message(
-                    header, body.decode("ascii"), received_date
-                ),
-                original=original_data,
-            )
-        except Exception as ex:
-            return DecodeResult(exc=ex, original=original_data)
+    ) -> list[ParentRecord]:
+        return self.decode_message(
+            header, content.decode("ascii"), received_date
+        )
 
     def decode_message(
         self,
