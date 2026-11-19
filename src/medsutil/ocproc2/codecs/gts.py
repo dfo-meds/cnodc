@@ -19,20 +19,13 @@ class GtsSubDecoder:
     ) -> list[ParentRecord]:
         raise NotImplementedError  # pragma: no coverage (default)
 
-    def supports_multiple_records(self) -> bool:
-        raise NotImplementedError
-
     def encode_from_records(
         self, record: t.Iterable[ParentRecord], **kwargs
     ) -> t.Iterable[bytes | bytearray]:
         raise NotImplementedError
 
-    def encode_from_record(
-        self, record: ParentRecord, **kwargs
-    ) -> t.Iterable[bytes | bytearray]:
-        raise NotImplementedError
-
-    def calculate_gts_header_date(self, header: str, rdate: AwareDateTime) -> str:
+    @staticmethod
+    def calculate_gts_header_date(header: str, rdate: AwareDateTime) -> str:
         pieces = header.split(" ", maxsplit=3)
         if len(pieces) < 3:
             raise ValueError("Invalid GTS header")
