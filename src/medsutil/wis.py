@@ -57,7 +57,7 @@ class WISMessage:
 
 class WISMessageParser:
 
-    WHITESPACE = bytes([13, 10, 32, 3, 4, 0])
+    WHITESPACE = bytes([13, 10, 32, 3, 4, 0, 9])
 
     def __init__(self, reader: ByteSequenceReader):
         self.reader = reader
