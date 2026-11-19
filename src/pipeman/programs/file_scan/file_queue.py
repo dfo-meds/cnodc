@@ -4,8 +4,9 @@ from medsutil.storage import StorageController
 from nodb import interface
 from medsutil import json
 from medsutil.exceptions import CodedError
+from nodb.interface import ScannedFileStatus
 from pipeman.processing.azure_worker import AzureQueueWorker
-from pipeman.processing.workflow import WorkflowController
+from pipeman.processing.payloads import NewFilePayload
 
 
 class AzureQueueIntakeError(CodedError):
@@ -24,37 +25,35 @@ class AzureQueueIntakeWorker(AzureQueueWorker):
             process_version="1.0",
             **kwargs
         )
+        self.set_defaults({
+            "download_queue": "file_download",
+        })
 
     def process_message(self, body: str):
         content = json.load_dict(body)
-        path = content.get("path", "")
+        path = str(content.get("path", ""))
         if not path:
             raise AzureQueueIntakeError("Missing path", 1000)
-        workflow = content.get("workflow", "")
+        workflow = str(content.get("workflow", ""))
         if not workflow:
             raise AzureQueueIntakeError("Missing workflow", 1001)
-        self.start_workflow(
-            str(path),
-            str(workflow),
-            {
-                x: y
-                for x, y in content.items()
-                if x not in ("path", "workflow",)
-            }
-        )
-
-    def start_workflow(self,
-                       file_path: str,
-                       workflow_name: str,
-                       metadata: dict):
-        with self.storage.handle(file_path, self._halt_flag) as handle:
-            temp_file = self.temp_dir() / "file"
-            handle.download(temp_file)
-            with self.nodb as db:
-                workflow = WorkflowController.load_controller(db, workflow_name, self._halt_flag)
-                workflow.handle_incoming_file(
-                    local_path=temp_file,
-                    metadata=metadata,
-                    db=db,
+        with self.nodb as db:
+            status = db.scanned_file_status(path)
+            if status is ScannedFileStatus.NOT_PRESENT:
+                self._log.info("Found new file [%s]", path)
+                db.note_scanned_file(path, None)
+                payload = NewFilePayload(
+                    file_path=path,
+                    filename=content.get("filename", None),
+                    modified_time=content.get("last-modified-time", None),
+                    workflow_name=workflow
                 )
+                payload.metadata.update({
+                    k: v
+                    for k, v in content.items()
+                    if k not in ("path", "workflow",)
+                })
+                payload.enqueue(db, self.get_config("download_queue", "file_download"))
                 db.commit()
+            else:
+                self._log.info("Skipping old file [%s]", path)
