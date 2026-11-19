@@ -26,6 +26,7 @@ extensions = [
     "sphinx.ext.autosummary",
     "sphinx.ext.apidoc",
     "sphinx.ext.viewcode",
+    "sphinx.ext.coverage",
 ]
 
 templates_path = ["_templates"]

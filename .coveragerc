@@ -12,7 +12,6 @@ debug =
     dataio
     dataop
     sys
-debug_file = .coverage.debug
 
 [report]
 exclude_also =
