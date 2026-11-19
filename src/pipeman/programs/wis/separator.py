@@ -1,11 +1,9 @@
 import pathlib
 
-from autoinject import injector, auto
-
 from medsutil.awaretime import AwareDateTime
 from medsutil.byteseq import ByteSequenceReader
 from medsutil.exceptions import CodedError
-from medsutil.storage import StorageController, FilePath
+from medsutil.storage import FilePath
 from medsutil.wis import WISMessageParser, WISMessage
 from pipeman.processing.payload_worker import FileWorkflowWorker
 from pipeman.processing.payloads import FilePayload
