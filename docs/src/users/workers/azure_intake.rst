@@ -11,6 +11,8 @@ This is mostly designed to be used with Sarracenia for the moment.
 Queue items are expected to be JSON dictionaries with at least a ``path`` and a ``workflow`` key.
 All other keys are treated as being metadata for :doc:`../workflow`.
 
+The worker sends files to the :doc:`file_downloader`.
+
 
 Configuration
 -------------

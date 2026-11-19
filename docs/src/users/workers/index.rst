@@ -9,6 +9,8 @@ Workers
    decoder
    file_downloader
    file_scan
+   merger
+   dmd_push
    queue
    task
    base
