@@ -20,6 +20,10 @@ class WISMessageBundleWorker(ScheduledTask):
 
     def execute(self):
         max_size = self.get_config("maximum_write_size", coerce=int, default=1024 * 1024 * 100)
+        self.send_bundle("bufr", "BUFR", max_size)
+        self.send_bundle("ascii", "TAC-%", max_size)
+
+    def send_bundle(self, suffix: str, message_type_filter: str, max_size: int):
         with self.get_handle(self.get_config("output_directory"), True) as dir_handle:
             if not(dir_handle.exists() and dir_handle.is_dir()):
                 raise CodedError("Directory does not exist", 1000, code_space="WIS-BUNDLER")
@@ -28,8 +32,8 @@ class WISMessageBundleWorker(ScheduledTask):
             copied: list[WISIncomingMessage] = []
             with self.nodb as db:
                 with open(temp_file, "wb") as temp:
-                    for idx, unbundled in enumerate(WISIncomingMessage.find_unbundled(db)):
-                        temp_unbundle = self.temp_dir() / f"unbundled_{idx}"
+                    for idx, unbundled in enumerate(WISIncomingMessage.find_unbundled(db, message_type_filter)):
+                        temp_unbundle = self.temp_dir() / f"unbundled_{idx}.{suffix}"
                         with self.get_handle(unbundled.path, True) as handle:
                             handle.download(temp_unbundle)
                         with open(temp_unbundle, "rb") as handle:
@@ -43,7 +47,7 @@ class WISMessageBundleWorker(ScheduledTask):
                         if current_size >= max_size:
                             break
                 self.breakpoint()
-                file_handle = dir_handle.child(f"gts-{AwareDateTime.utcnow().strftime('%Y%m%d_%H%M%S')}")
+                file_handle = dir_handle.child(f"gts-{AwareDateTime.utcnow().strftime('%Y%m%d_%H%M%S')}.{suffix}")
                 if dir_handle.supports_feature(FeatureFlag.FAST_MOVE):
                     temp_handle = dir_handle.child(".temp-gts")
                     temp_handle.upload(temp_file, allow_overwrite=True)

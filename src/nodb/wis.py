@@ -2,6 +2,7 @@ import datetime
 import typing as t
 
 import nodb.base as s
+from gcapp.queries import Equals, Like, SqlCondition, And
 from nodb import interface
 
 
@@ -14,6 +15,7 @@ class WISIncomingMessage(s.NODBBaseObject):
     received_date: datetime.date = s.DateColumn()
     bundled: int = s.IntColumn(default=0)
     source_file_uuid: str = s.UUIDColumn()
+    message_type: str = s.StringColumn()
 
     @classmethod
     def find_by_uuid(
@@ -40,11 +42,17 @@ class WISIncomingMessage(s.NODBBaseObject):
         )
 
     @classmethod
-    def find_unbundled(cls, db: interface.NODBInstance, **kwargs) -> t.Iterable[WISIncomingMessage]:
+    def find_unbundled(cls,
+                       db: interface.NODBInstance,
+                       message_type: str,
+                       **kwargs) -> t.Iterable[WISIncomingMessage]:
+        conditions: list[SqlCondition] = [Equals("bundled", 0)]
+        if "%" in message_type:
+            conditions.append(Like("message_type", message_type))
+        else:
+            conditions.append(Equals("message_type", message_type))
         yield from db.stream_objects(
             cls,
-            filters={
-                "bundled": 0
-            },
+            filters=And(conditions),
             **kwargs,
         )
