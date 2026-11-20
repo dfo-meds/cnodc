@@ -85,7 +85,7 @@ def add(x: mt.AnyNumber, y: mt.AnyNumber, /) -> mt.ResolvedNumber:
 )
 def sn_add(x: mt.AnyNumber, y: mt.AnyNumber, /) -> mt.ResolvedNumber:
     """Adds two numbers with error propagation."""
-    return _common.add(*match_units(x, y))
+    return _common.add(x, y)
 
 
 def sub(x: mt.AnyNumber, y: mt.AnyNumber, /) -> mt.ResolvedNumber:
@@ -100,7 +100,7 @@ def sub(x: mt.AnyNumber, y: mt.AnyNumber, /) -> mt.ResolvedNumber:
 )
 def sn_sub(x: mt.AnyNumber, y: mt.AnyNumber, /) -> mt.ResolvedNumber:
     """Subtracts a number from another, with error propagation."""
-    return _common.sub(*match_units(x, y))
+    return _common.sub(x, y)
 
 
 def div(x: mt.AnyNumber, y: mt.AnyNumber, /) -> mt.ResolvedNumber:
