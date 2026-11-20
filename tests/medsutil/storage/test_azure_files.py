@@ -41,7 +41,8 @@ class AzureFileTest(BaseTestCase):
     def test_bad_az_file_share_file(self):
         b = AzureFileHandle("https://test.file.core.windows.net/ValueError")
         with self.assertRaisesCoded():
-            b.file_client()
+            with b.file_client() as _:
+                pass
 
     @injector.test_case({AzureClientPool: AzureMockClientPool})
     def test_bad_az_file_share_dir(self):
