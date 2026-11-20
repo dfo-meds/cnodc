@@ -191,7 +191,6 @@ class ScienceDateTime(AwareDateTime):
     """
 
     def __init__(self, *args, uncertainty: datetime.timedelta | None = None, **kwargs):
-        super().__init__(*args, **kwargs)
         self.uncertainty = uncertainty
 
     def is_compatible(self, dt: AwareDateTime) -> bool:
