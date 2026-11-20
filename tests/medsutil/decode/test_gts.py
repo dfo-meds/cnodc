@@ -4,6 +4,7 @@ from medsutil.awaretime import AwareDateTime
 from medsutil.ocproc2 import ParentRecord
 from medsutil.ocproc2.codecs import GtsCodec
 from medsutil.ocproc2.codecs.wmo.ascii import AsciiDecoder
+from medsutil.wis import WISMessageParser
 
 
 class DummySubcodec(AsciiDecoder):
@@ -68,10 +69,9 @@ class TestGtsCodec(ut.TestCase):
             "AAAA00 AAAA 000000 AaA",
             "AAAA00 AAAA 000000 AAa",
         ]
-        codec = GtsCodec()
         for x in good_headers:
             with self.subTest(good_header=x):
-                self.assertTrue(codec.is_gts_header(x))
+                self.assertTrue(WISMessageParser.is_gts_header(x))
         for x in bad_headers:
             with self.subTest(bad_header=x):
-                self.assertFalse(codec.is_gts_header(x))
+                self.assertFalse(WISMessageParser.is_gts_header(x))
