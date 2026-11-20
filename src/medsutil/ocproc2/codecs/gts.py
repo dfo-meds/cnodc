@@ -106,7 +106,7 @@ class GtsCodec(BaseCodec):
                     yield DecodeResult(skipped=True, original=message.original_header() + b'\n' + message.content)
                 continue
 
-            message_type = message.content[0:4]
+            message_type = bytes(message.content[0:4])
 
             if accept_types and not message_type in accept_types:
                 if yield_skipped:
@@ -123,9 +123,9 @@ class GtsCodec(BaseCodec):
                     yield DecodeResult(skipped=True, original=message.original_header() + b'\n' + message.content)
                 continue
 
-            if message.content[0:4] in self._sub_codecs:
+            if message_type in self._sub_codecs:
                 try:
-                    records = self._sub_codecs[message.content[0:4]].decode_from_bytes(
+                    records = self._sub_codecs[message_type].decode_from_bytes(
                         content=message.content,
                         header=message.original_header().decode('ascii'),
                         received_date=rdate
