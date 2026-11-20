@@ -28,6 +28,7 @@ class TestWorkflowController(BaseTestCase):
             "hello2.txt",
             {},
             WorkflowDirectory(directory=str(self.temp_dir), tier=StorageTier.FREQUENT),
+            {}
         )
         self.assertEqual(
             str(handle), str(self.temp_dir / "hello2.txt").replace("\\", "/")
@@ -48,6 +49,7 @@ class TestWorkflowController(BaseTestCase):
                 "hello2.txt",
                 {},
                 WorkflowDirectory(tier=StorageTier.FREQUENT),
+                {}
             )
 
     def test_handle_file_upload_none_directory(self):
@@ -61,6 +63,7 @@ class TestWorkflowController(BaseTestCase):
                 "hello2.txt",
                 {},
                 WorkflowDirectory(directory=None, tier="frequent"),
+                {}
             )
 
     def test_handle_file_upload_empty_directory(self):
@@ -74,6 +77,7 @@ class TestWorkflowController(BaseTestCase):
                 "hello2.txt",
                 {},
                 WorkflowDirectory(directory="", tier="frequent"),
+                {}
             )
 
     def test_handle_file_upload_bad_directory(self):
@@ -89,6 +93,7 @@ class TestWorkflowController(BaseTestCase):
                 WorkflowDirectory(
                     directory="protocol://test_hello/hello/", tier="frequent"
                 ),
+                {}
             )
 
     def test_handle_file_upload_already_exists_global(self):
@@ -104,6 +109,7 @@ class TestWorkflowController(BaseTestCase):
                 WorkflowDirectory(
                     directory=self.temp_dir, tier="frequent", allow_overwrite="never"
                 ),
+                {}
             )
 
     def test_handle_file_upload_already_exists_global_allowed(self):
@@ -118,6 +124,7 @@ class TestWorkflowController(BaseTestCase):
             WorkflowDirectory(
                 directory=self.temp_dir, tier="frequent", allow_overwrite="always"
             ),
+            {}
         )
         self.assertEqual(handle.name, "hello.txt")
         self.assertTrue(handle.exists())
@@ -135,6 +142,7 @@ class TestWorkflowController(BaseTestCase):
                     "allow-overwrite": "0",
                 },
                 WorkflowDirectory(directory=self.temp_dir, tier="frequent"),
+                {}
             )
 
     def test_handle_file_upload_already_exists_local_allowed(self):
@@ -151,6 +159,7 @@ class TestWorkflowController(BaseTestCase):
             WorkflowDirectory(
                 directory=self.temp_dir, tier="frequent", allow_overwrite="always"
             ),
+            {}
         )
         self.assertEqual(handle.name, "hello.txt")
         self.assertTrue(handle.exists())
@@ -161,11 +170,11 @@ class TestWorkflowController(BaseTestCase):
             "test_int": "5",
         }
         t = WorkflowController._substitute_headers
-        self.assertEqual("test_str", t("test_str", headers))
-        self.assertEqual("test_foo_str", t("test_%{test_str}_str", headers))
-        self.assertEqual("test_5_str", t("test_%{test_int}_str", headers))
+        self.assertEqual("test_str", t("test_str", headers, {}))
+        self.assertEqual("test_foo_str", t("test_%{test_str}_str", headers, {}))
+        self.assertEqual("test_5_str", t("test_%{test_int}_str", headers, {}))
         now_ = datetime.datetime(2015, 2, 10, 19, 10, 15, 539432, datetime.UTC)
-        self.assertEqual("20150210191015", t("%{now}", headers, _now=now_))
+        self.assertEqual("20150210191015", t("%{now}", headers, {}, _now=now_))
 
     def test_bad_file_names(self):
         for invalid_file_name in (
@@ -297,7 +306,7 @@ class TestWorkflowController(BaseTestCase):
 
     def test_determine_random_file_name(self):
         workflow = WorkflowController("test", WorkflowConfiguration())
-        filename = workflow._determine_filename({})
+        filename = workflow._determine_filename({}, {})
         self.assertIsNotNone(filename)
         self.assertRegex(filename, "[0-9a-f-]{36}")
 
@@ -305,31 +314,31 @@ class TestWorkflowController(BaseTestCase):
         workflow = WorkflowController(
             "test", WorkflowConfiguration(filename_pattern="file_%{lmd}.txt")
         )
-        filename = workflow._determine_filename({"lmd": "2015-01-02T01:02:03"})
+        filename = workflow._determine_filename({"lmd": "2015-01-02T01:02:03"}, {})
         self.assertEqual(filename, "file_2015-01-02T010203.txt")
 
     def test_determine_file_name_from_metadata(self):
         workflow = WorkflowController(
             "test", WorkflowConfiguration(accept_user_filename=True)
         )
-        filename = workflow._determine_filename({"filename": "hello_world.txt"})
+        filename = workflow._determine_filename({"filename": "hello_world.txt"}, {})
         self.assertEqual(filename, "hello_world.txt")
 
     def test_determine_file_name_from_metadata_not_allowed(self):
         workflow = WorkflowController("test", WorkflowConfiguration())
-        filename = workflow._determine_filename({"filename": "hello_world.txt"})
+        filename = workflow._determine_filename({"filename": "hello_world.txt"}, {})
         self.assertRegex(filename, "[0-9a-f-]{36}")
 
     def test_determine_file_name_from_metadata_not_provided(self):
         workflow = WorkflowController(
             "test", WorkflowConfiguration(accept_user_filename=True)
         )
-        filename = workflow._determine_filename({})
+        filename = workflow._determine_filename({}, {})
         self.assertRegex(filename, "[0-9a-f-]{36}")
 
     def test_determine_file_name_from_static_filename(self):
         workflow = WorkflowController("test", WorkflowConfiguration())
-        filename = workflow._determine_filename({"-system-filename": "foobar.txt"})
+        filename = workflow._determine_filename({"-system-filename": "foobar.txt"}, {})
         self.assertEqual(filename, "foobar.txt")
 
     def test_precedence_file_name_pattern_first(self):
@@ -344,7 +353,7 @@ class TestWorkflowController(BaseTestCase):
                 "-system-filename": "foobar.txt",
                 "lmd": "2015-01-02T01:02:03",
                 "filename": "hello.txt",
-            }
+            }, {}
         )
         self.assertEqual(filename, "file_2015-01-02T010203.txt")
 
@@ -358,7 +367,7 @@ class TestWorkflowController(BaseTestCase):
                 "-system-filename": "foobar.txt",
                 "lmd": "2015-01-02T01:02:03",
                 "filename": "hello.txt",
-            }
+            }, {}
         )
         self.assertEqual(filename, "hello.txt")
 
@@ -704,6 +713,7 @@ class TestWorkflowController(BaseTestCase):
             db=self.db,
             unique_queue_id=None,
             filename="world.txt",
+            subs={},
         )
         expected1 = self.temp_dir / "hello" / "world.txt"
         self.assertTrue(expected1.exists())
@@ -769,6 +779,7 @@ class TestWorkflowController(BaseTestCase):
             success_hook=None,
             db=self.db,
             unique_queue_id="12345",
+            subs={}
         )
         expected1 = self.temp_dir / "hello2" / "world.txt"
         self.assertTrue(expected1.exists())
