@@ -33,7 +33,7 @@ try:
         """
         try:
             return clean_for_json(x)
-        except TypeError as ex:
+        except JSONEncodeError as ex:
             raise orjson.JSONEncodeError(
                 f"Cannot encode object of type [{x.__class__.__name__}]"
             ) from ex
