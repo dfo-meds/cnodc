@@ -89,7 +89,7 @@ class TestDateTime(BaseTestCase):
         n = AwareDateTime.strptime(
             "2015-01-02 03:04:05",
             "%Y-%m-%d %H:%M:%S",
-            default_tz=datetime.timedelta(hours=-7),
+            tzinfo=datetime.timedelta(hours=-7),
         )
         self.assertSameTime(
             n,
