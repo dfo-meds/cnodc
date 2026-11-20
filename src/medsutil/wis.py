@@ -16,9 +16,9 @@ class WISMessage:
     def __init__(self,
                  message_type: WISMessageType,
                  content: bytes,
-                 wmo_type: str,
-                 processing_center: str,
-                 reporting_time: str,
+                 wmo_type: str = "",
+                 processing_center: str = "",
+                 reporting_time: str = "",
                  optional_group: str | None = None):
         self.message_type = message_type
         self.content = content
@@ -130,6 +130,8 @@ class WISMessageParser:
         return return_message
 
     def _extract_from_header(self, header: str) -> dict[str, t.Any]:
+        if not header:
+            return {}
         pieces = header.split(" ")
         header_info = {
             "wmo_type": pieces[0],
@@ -139,7 +141,6 @@ class WISMessageParser:
         if len(pieces) > 3:
             header_info["optional_group"] = pieces[3]
         return header_info
-
 
     def _find_headers(self) -> t.Iterable[str]:
         header = ""
