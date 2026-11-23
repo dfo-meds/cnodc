@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1
+
+FROM python:3.14.3-slim-trixie
+
+RUN apt-get update -y
+RUN apt-get install libpq-dev build-essential dos2unix dumb-init -y
+RUN apt-get install --reinstall ca-certificates -y
+RUN apt-get dist-clean
+RUN update-ca-certificates
+
+VOLUME /root/.config/sr3
+VOLUME /datamart_files
+
+RUN mkdir /datamart_script
+WORKDIR /datamart_script
+COPY src/cnodcwis /datamart_script/cnodcwis
+
+RUN python -m pip install metpx-sr3
+
+STOPSIGNAL SIGTERM
+
+ENTRYPOINT ["/usr/bin/dumb-init", "--", "python", "-m", "sarracenia.sr"]
+
+CMD ["--logStdout", "run"]
