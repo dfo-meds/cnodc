@@ -106,7 +106,7 @@ class TestContainer:
             self._running = False
 
     def _docker_command(
-        self, cmd: list[str], output: DockerOutput = DockerOutput.STDOUT
+        self, cmd: list[str], output: DockerOutput = DockerOutput.CAPTURE
     ):
         if DOCKER_COMMAND is None:
             raise RuntimeError("Error finding docker command")
