@@ -55,6 +55,7 @@ def upsert_dataset(method, url, data, request_list, **kwargs):
 
 @skip_integration_test
 class TestGliderWithDMD(BaseTestCase):
+
     def test_dmd_ready(self):
         import requests
 
@@ -66,6 +67,7 @@ class TestGliderWithDMD(BaseTestCase):
 
 @skip_integration_test
 class TestGliderDecode(BaseWorkflowTestCase):
+
     @classmethod
     @injector.inject
     @injector.test_case
@@ -78,7 +80,7 @@ class TestGliderDecode(BaseWorkflowTestCase):
             {
                 "dmd": {
                     "auth_token": "foobar",
-                    "base_url": "http://localhost:9100/metadb/",
+                    "base_url": "http://test/metadb/",
                 }
             }
         )
