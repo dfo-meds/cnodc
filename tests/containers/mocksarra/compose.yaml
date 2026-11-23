@@ -1,0 +1,14 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    hostname: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+  nginx:
+    image: nginx:1.31.9
+    volumes:
+      - "./nginx.conf:/etc/nginx/nginx.conf"
+      - "./files:/usr/share/nginx/html:ro"
+    ports:
+      - "5001:80"
