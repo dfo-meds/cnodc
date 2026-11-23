@@ -15,7 +15,7 @@ RUN mkdir /datamart_script
 WORKDIR /datamart_script
 COPY src/cnodcwis /datamart_script/cnodcwis
 
-RUN python -m pip install metpx-sr3
+RUN python -m pip install metpx-sr3[amqp]
 
 STOPSIGNAL SIGTERM
 
