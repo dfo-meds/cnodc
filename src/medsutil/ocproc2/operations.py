@@ -180,6 +180,9 @@ class PlatformBlocker(RecordAction):
     def value(self) -> str:
         return ""
 
+    def apply(self, record: ParentRecord):
+        ...
+
     def conflicts_with(self, action: OCProc2Action) -> bool:
         return isinstance(action, AssignPlatform)
 
