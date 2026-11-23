@@ -16,13 +16,13 @@ CREATE TABLE IF NOT EXISTS wis_incoming_message (
 
 CREATE INDEX IF NOT EXISTS idx_wis_incoming_message_hash ON wis_incoming_message(hash);
 
-COMMENT ON TABLE wis_incoming_message IS "Stores incoming messages from the WIS";
-COMMENT ON COLUMN wis_incoming_message.message_uuid IS "A unique message identifier";
-COMMENT ON COLUMN wis_incoming_message.wis_version IS "The WIS version this message was received from";
-COMMENT ON COLUMN wis_incoming_message.message_id IS "A unique identifier from the WIS assigned to this message";
-COMMENT ON COLUMN wis_incoming_message.path IS "The path where this message's content is stored";
-COMMENT ON COLUMN wis_incoming_message.hash IS "A hash of the message's content";
-COMMENT ON COLUMN wis_incoming_message.received_date IS "The date the message was received";
-COMMENT ON COLUMN wis_incoming_message.bundled IS "Whether the message has been bundled to the old system"
-COMMENT ON COLUMN wis_incoming_message.source_file_uuid IS "The source file created from this file";
-COMMENT ON COLUMN wis_incoming_message.message_type IS "The type of message that was received";
+COMMENT ON TABLE wis_incoming_message IS 'Stores incoming messages from the WIS';
+COMMENT ON COLUMN wis_incoming_message.message_uuid IS 'A unique message identifier';
+COMMENT ON COLUMN wis_incoming_message.wis_version IS 'The WIS version this message was received from';
+COMMENT ON COLUMN wis_incoming_message.message_id IS 'A unique identifier from the WIS assigned to this message';
+COMMENT ON COLUMN wis_incoming_message.path IS 'The path where this messages content is stored';
+COMMENT ON COLUMN wis_incoming_message.hash IS 'A hash of the messages content';
+COMMENT ON COLUMN wis_incoming_message.received_date IS 'The date the message was received';
+COMMENT ON COLUMN wis_incoming_message.bundled IS 'Whether the message has been bundled to the old system';
+COMMENT ON COLUMN wis_incoming_message.source_file_uuid IS 'The source file created from this file';
+COMMENT ON COLUMN wis_incoming_message.message_type IS 'The type of message that was received';
