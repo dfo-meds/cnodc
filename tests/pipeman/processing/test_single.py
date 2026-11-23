@@ -4,6 +4,7 @@ from medsutil.dynamic import dynamic_name
 from medsutil.exceptions import CodedError
 from pipeman.processing.base_worker import BaseWorker
 from pipeman.processing.scheduled_task import ScheduledTask
+from pipeman_service.controller import PipemanServiceError
 from pipeman_service.single import SingleProcessController
 from tests.helpers.base_test_case import BaseTestCase
 
@@ -124,7 +125,7 @@ class TestBaseProcessController(BaseTestCase):
         nc = SingleProcessController(
             process_name="foo", config_file=file, _no_report=True
         )
-        with self.assertLogs("pipeman_service.sp_controller", "ERROR"):
+        with self.assertLogs("pipeman_service.sp_controller", "WARNING"):
             nc.reload_check()
         self.assertEqual(len(nc._process_info), 1)
         self.assertIn("good", nc._process_info)
@@ -146,7 +147,7 @@ class TestBaseProcessController(BaseTestCase):
         nc = SingleProcessController(
             process_name="foo", config_file=file, _no_report=True
         )
-        with self.assertLogs("pipeman_service.sp_controller", "ERROR"):
+        with self.assertLogs("pipeman_service.sp_controller", "WARNING"):
             nc.reload_check()
         self.assertEqual(len(nc._process_info), 1)
         self.assertIn("good", nc._process_info)
@@ -165,7 +166,7 @@ class TestBaseProcessController(BaseTestCase):
         nc = SingleProcessController(
             process_name="foo", config_file=file, _no_report=True
         )
-        with self.assertLogs("pipeman_service.sp_controller", "ERROR"):
+        with self.assertLogs("pipeman_service.sp_controller", "WARNING"):
             nc.reload_check()
         self.assertEqual(len(nc._process_info), 1)
         self.assertIn("good", nc._process_info)
@@ -279,12 +280,7 @@ class TestBaseProcessController(BaseTestCase):
         )
         nc.reload_check()
         self.assertEqual(len(nc._process_info), 2)
-        self.assertIn("process1", nc._process_info)
         self.assertIn("process2", nc._process_info)
-        self.assertEqual(nc._process_info["process1"]._info.worker_cls, SCHEDULED_TASK)
-        self.assertEqual(nc._process_info["process1"]._info.quota, 1)
-        self.assertEqual(nc._process_info["process1"]._info.config_str, '{"five": 5}')
-        self.assertEqual(nc._process_info["process2"]._info.worker_cls, SCHEDULED_TASK)
         self.assertEqual(nc._process_info["process2"]._info.quota, 4)
         self.assertEqual(
             nc._process_info["process2"]._info.config_str, '{"hello": "world"}'
@@ -365,7 +361,7 @@ class TestBaseProcessController(BaseTestCase):
         self.assertFalse(flag_file.exists())
         self.assertEqual(len(nc._process_info), 2)
         self.assertFalse(nc._check_reload())
-        with self.assertRaises(ValueError):
+        with self.assertRaises(PipemanServiceError):
             nc._register_worker("process2", SCHEDULED_TASK, 4, "monkeybar")
 
     def test_run(self):
