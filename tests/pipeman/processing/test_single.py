@@ -38,16 +38,16 @@ class TestBaseProcessController(BaseTestCase):
         nc.reload_check()
         self.assertFalse(nc._halt_flag.is_set())
         self.assertEqual(nc._break_count, 0)
-        with self.assertLogs("cnodc.single_process", "INFO"):
+        with self.assertLogs("pipeman_service.sp_controller", "INFO"):
             nc._handle_halt(1, "")
         self.assertTrue(nc._halt_flag.is_set())
         self.assertEqual(nc._break_count, 1)
-        with self.assertLogs("cnodc.single_process", "INFO"):
+        with self.assertLogs("pipeman_service.sp_controller", "INFO"):
             nc._handle_halt(1, "")
         self.assertTrue(nc._halt_flag.is_set())
         self.assertEqual(nc._break_count, 2)
         with (
-            self.assertLogs("cnodc.single_process", "CRITICAL"),
+            self.assertLogs("pipeman_service.sp_controller", "CRITICAL"),
             self.assertRaises(KeyboardInterrupt),
         ):
             nc._handle_halt(1, "")
@@ -61,7 +61,7 @@ class TestBaseProcessController(BaseTestCase):
             process_name="foo", config_file=file, _no_report=True
         )
         with (
-            self.assertLogs("cnodc.single_process", "ERROR"),
+            self.assertLogs("pipeman_service.sp_controller", "ERROR"),
             self.assertRaises(CodedError),
         ):
             nc.reload_check()
@@ -72,7 +72,7 @@ class TestBaseProcessController(BaseTestCase):
             process_name="foo", config_file_dir=subdir, _no_report=True
         )
         with (
-            self.assertLogs("cnodc.single_process", "ERROR"),
+            self.assertLogs("pipeman_service.sp_controller", "ERROR"),
             self.assertRaises(CodedError),
         ):
             nc.reload_check()
@@ -84,7 +84,7 @@ class TestBaseProcessController(BaseTestCase):
             process_name="foo", config_file_dir=file, _no_report=True
         )
         with (
-            self.assertLogs("cnodc.single_process", "ERROR"),
+            self.assertLogs("pipeman_service.sp_controller", "ERROR"),
             self.assertRaises(CodedError),
         ):
             nc.reload_check()
@@ -96,7 +96,7 @@ class TestBaseProcessController(BaseTestCase):
         )
         with (
             self.assertRaises(CodedError),
-            self.assertLogs("cnodc.single_process", "ERROR"),
+            self.assertLogs("pipeman_service.sp_controller", "ERROR"),
         ):
             nc.reload_check()
 
@@ -107,7 +107,7 @@ class TestBaseProcessController(BaseTestCase):
         )
         with (
             self.assertRaises(CodedError),
-            self.assertLogs("cnodc.single_process", "ERROR"),
+            self.assertLogs("pipeman_service.sp_controller", "ERROR"),
         ):
             nc.reload_check()
 
@@ -124,7 +124,7 @@ class TestBaseProcessController(BaseTestCase):
         nc = SingleProcessController(
             process_name="foo", config_file=file, _no_report=True
         )
-        with self.assertLogs("cnodc.single_process", "ERROR"):
+        with self.assertLogs("pipeman_service.sp_controller", "ERROR"):
             nc.reload_check()
         self.assertEqual(len(nc._process_info), 1)
         self.assertIn("good", nc._process_info)
@@ -146,7 +146,7 @@ class TestBaseProcessController(BaseTestCase):
         nc = SingleProcessController(
             process_name="foo", config_file=file, _no_report=True
         )
-        with self.assertLogs("cnodc.single_process", "ERROR"):
+        with self.assertLogs("pipeman_service.sp_controller", "ERROR"):
             nc.reload_check()
         self.assertEqual(len(nc._process_info), 1)
         self.assertIn("good", nc._process_info)
@@ -165,7 +165,7 @@ class TestBaseProcessController(BaseTestCase):
         nc = SingleProcessController(
             process_name="foo", config_file=file, _no_report=True
         )
-        with self.assertLogs("cnodc.single_process", "ERROR"):
+        with self.assertLogs("pipeman_service.sp_controller", "ERROR"):
             nc.reload_check()
         self.assertEqual(len(nc._process_info), 1)
         self.assertIn("good", nc._process_info)
@@ -184,7 +184,7 @@ class TestBaseProcessController(BaseTestCase):
         nc = SingleProcessController(
             process_name="foo", config_file=file, _no_report=True
         )
-        with self.assertLogs("cnodc.single_process", "WARNING"):
+        with self.assertLogs("pipeman_service.sp_controller", "WARNING"):
             nc.reload_check()
         self.assertEqual(len(nc._process_info), 2)
         self.assertIn("good", nc._process_info)
@@ -204,7 +204,7 @@ class TestBaseProcessController(BaseTestCase):
         nc = SingleProcessController(
             process_name="foo", config_file=file, _no_report=True
         )
-        with self.assertLogs("cnodc.single_process", "WARNING"):
+        with self.assertLogs("pipeman_service.sp_controller", "WARNING"):
             nc.reload_check()
         self.assertEqual(len(nc._process_info), 2)
         self.assertIn("good", nc._process_info)
@@ -385,7 +385,7 @@ class TestBaseProcessController(BaseTestCase):
             process_name="process1", config_file=file, _no_report=True
         )
         nc.reload_check()
-        with self.assertLogs("cnodc.single_process", "DEBUG"):
+        with self.assertLogs("pipeman_service.sp_controller", "DEBUG"):
             nc.start()
         self.assertTrue(nc._process._worker._did_run)
         self.assertTrue(nc._process._worker._on_start)
