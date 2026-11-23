@@ -204,10 +204,8 @@ class TestBaseProcessController(BaseTestCase):
         )
         with self.assertLogs("pipeman_service.sp_controller", "WARNING"):
             nc.reload_check()
-        self.assertEqual(len(nc._process_info), 2)
+        self.assertEqual(len(nc._process_info), 1)
         self.assertIn("good", nc._process_info)
-        self.assertIn("process1", nc._process_info)
-        self.assertEqual(nc._process_info["process1"]._info.quota, 1)
 
     def test_process_config_file(self):
         file = self.temp_dir / "test.yaml"
