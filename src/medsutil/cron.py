@@ -46,21 +46,19 @@ import typing as t
 
 import medsutil.types as ct
 from medsutil.awaretime import AwareDateTime
+from medsutil.exceptions import CodedError, ImpossibleError
 
-CRON_SPEC_PIECE = int | str | list[int]
+
+class CronSpecError(CodedError):
+    """ Raised when the cron spec is invalid. """
+    CODE_SPACE = "CRON-SPEC"
+
+
+CS_PIECE = int | str | list[int]
 """ The type of a piece of a cron statement """
 
 
-CRON_SPEC = (
-    tuple[
-        CRON_SPEC_PIECE,
-        CRON_SPEC_PIECE,
-        CRON_SPEC_PIECE,
-        CRON_SPEC_PIECE,
-        CRON_SPEC_PIECE,
-    ]
-    | str
-)
+CRON_SPEC = tuple[CS_PIECE, CS_PIECE, CS_PIECE, CS_PIECE, CS_PIECE] | str
 """ Acceptable formats for cron statements"""
 
 
@@ -119,7 +117,7 @@ class CompiledCron:
         :param cron_spec: The cron specification to parse
         :param hash_key: A hash key to ensure consistent processing of H tags.
         :param cron_spec_timezone: The timezone to interpret the cron specification in.
-        :raises ValueError: If the cron specification is invalid.
+        :raises CronSpecError: If the cron specification is invalid.
         """
         if hash_key is None:
             hk = id(self)
@@ -232,7 +230,7 @@ class CompiledCron:
               we set it up for Feb 29 every year, that would be at most 8 years between
               calls.
 
-        :raises ValueError: if there are issues with the checks.
+        :raises ImpossibleError: if there are issues with the checks.
         """
 
         # If we're not in the right month, advance to the start of the next valid month and recheck from there
@@ -259,7 +257,7 @@ class CompiledCron:
                 day_adjust += 1
                 new_dow = (current_info[4] + day_adjust) % 7
             if day_adjust >= 7:
-                raise ValueError("this shouldn't happen")
+                raise ImpossibleError("Cron's day adjust should never be more than 7", 1000)
             # Set to 00:00 on that day
             current_time = current_time + datetime.timedelta(days=day_adjust)
             return current_time.replace(
@@ -312,9 +310,7 @@ class CompiledCron:
                 current_time = current_time + datetime.timedelta(hours=1)
             return current_time.replace(minute=next_minute, second=0, microsecond=0)
 
-        raise ValueError(
-            "this really shouldn't happen - the time should have been accepted as valid instead"
-        )
+        raise ImpossibleError("Cron's adjusted execution time should have at least one wrong component", 1001)
 
 
 def _extract_next_value(
@@ -347,18 +343,17 @@ def _extract_next_value(
         return min_greater_value, 0
     elif min_value is not None:
         return min_value, 1
-    else:
-        raise ValueError("this also shouldn't happen")
+    raise ImpossibleError("Cron's extract next value should always receive a list with at least one item", 1002)
 
 
 def _expand_cron_str(
     cron_spec: CRON_SPEC,
 ) -> tuple[
-    CRON_SPEC_PIECE, CRON_SPEC_PIECE, CRON_SPEC_PIECE, CRON_SPEC_PIECE, CRON_SPEC_PIECE
+    CS_PIECE, CS_PIECE, CS_PIECE, CS_PIECE, CS_PIECE
 ]:
     """Expands a cron specification into a tuple.
 
-    :raises ValueError: If the cron spec is invalid.
+    :raises CronSpecError: If the cron spec is invalid.
     """
 
     # handle the special cases
@@ -369,15 +364,15 @@ def _expand_cron_str(
         if len(x) == 5:
             return x[0], x[1], x[2], x[3], x[4]
         else:
-            raise ValueError(f"Invalid string cron spec: {cron_spec}")
+            raise CronSpecError(f"Invalid cron specification, wrong number of pieces: {cron_spec}")
     elif len(cron_spec) != 5:
-        raise ValueError(f"Invalid sequence cron spec: {cron_spec}")
+        raise CronSpecError(f"Invalid cron specifications, wrong number of pieces in tuple: {cron_spec}")
     else:
         return cron_spec[0], cron_spec[1], cron_spec[2], cron_spec[3], cron_spec[4]
 
 
 def _validate_and_expand_cron_piece(
-    piece: CRON_SPEC_PIECE,
+    piece: CS_PIECE,
     min_value: int,
     max_value: int,
     rgen: random.Random,
@@ -391,7 +386,7 @@ def _validate_and_expand_cron_piece(
     :param rgen: Random number generator
     :param special_map: A map of strings or integers to their real values
     :returns: A list of integers that match the cron expression.
-    :raises ValueError: If the cron expression is invalid.
+    :raises CronSpecError: If the cron expression is invalid.
     """
     if isinstance(piece, str):
         int_or_list = _expand_cron_str_piece(
@@ -419,7 +414,7 @@ def _expand_cron_str_piece(
     :param rgen: Random number generator
     :param special_map: A map of strings or integers to their real values
     :returns: A list of integers that match the cron expression.
-    :raises ValueError: If the cron spec is invalid.
+    :raises CronSpecError: If the cron spec is invalid.
     """
 
     # Handle commas first by breaking them into pieces and recursing.
@@ -465,7 +460,7 @@ def _expand_cron_str_piece(
 
         # not valid
         else:
-            raise ValueError(f"Invalid cron string piece: {piece}")
+            raise CronSpecError(f"Invalid cron specification, piece not recognized: [{piece}]")
 
         # Resolve strings to ints as needed
         if (
@@ -487,11 +482,9 @@ def _expand_cron_str_piece(
         max_r = int(max_range)
         inc = int(increment)
         if min_r > max_r:
-            raise ValueError(
-                "Minimum value of a range can't be greater than the maximum value"
-            )
+            raise CronSpecError(f"Invalid cron spec [{piece}], min must be below max")
         if inc < 1:
-            raise ValueError("Increment must be strictly positive")
+            raise CronSpecError(f"Invalid cron spec [{piece}], increment must be strictly positive")
 
         # Build a list
         return [x for x in range(min_r, max_r + 1, inc)]
@@ -505,7 +498,7 @@ def _validate_and_expand_cron_ints(
 ) -> list[int]:
     """Validates that all the cron pieces are present and does any integer replacements that are in the map.
 
-    :raises ValueError: If the cron piece is invalid.
+    :raises CronSpecError: If the cron piece is invalid.
     """
 
     # check
@@ -541,6 +534,6 @@ def _validate_cron_int(piece: int, min_value: int, max_value: int) -> None:
     :raises ValueError: If the piece is invalid.
     """
     if piece < min_value:
-        raise ValueError(f"Value [{piece}] is less than minimum [{min_value}]")
+        raise CronSpecError(f"Value [{piece}] is less than minimum [{min_value}]")
     elif piece > max_value:
-        raise ValueError(f"Value [{piece}] is more than maximum [{max_value}]")
+        raise CronSpecError(f"Value [{piece}] is more than maximum [{max_value}]")

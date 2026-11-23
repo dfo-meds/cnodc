@@ -1,5 +1,5 @@
 from medsutil.awaretime import AwareDateTime
-from medsutil.cron import CompiledCron
+from medsutil.cron import CompiledCron, CronSpecError
 from tests.helpers.base_test_case import BaseTestCase, sub_tests
 
 
@@ -86,6 +86,20 @@ class TestCron(BaseTestCase):
                 AwareDateTime(2015, 1, 1, 1, 2, 0),
                 AwareDateTime(2015, 1, 1, 2, 0, 0, 0),
             ),
+            ("0 0 1 * *",
+             AwareDateTime(2015, 12, 31, 3, 5, 0, 0),
+             AwareDateTime(2016, 1, 1, 0, 0, 0)),
+            ("0 0 0 Feb-Mar *",
+             AwareDateTime(2015, 1, 1, 0, 0, 0),
+             AwareDateTime(2015, 2, 1, 0, 0, 0)),
+            ("0 0 7 1 *",
+             AwareDateTime(2015, 1, 1, 0 ,0 ,0),
+             AwareDateTime(2015, 1, 4, 0, 0, 0)),
+            ("0 0 7,1,2 1 *",
+             AwareDateTime(2015, 1, 1, 0 ,0 ,0),
+             AwareDateTime(2015, 1, 4, 0, 0, 0))
+
+
         ]
     )
     def test_cron_next_execution(self, cron_spec, current_time, expected_result):
@@ -119,15 +133,21 @@ class TestCron(BaseTestCase):
             (("*", "*", "*", "*", -1),),
             (("*", "*", "*", "*", 8),),
             (("*", "*", "*", "*", "foo"),),
+            ("* * * Mar-Feb *",),
         ]
     )
     def test_cron_bad_format(self, cron_spec):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(CronSpecError):
             _ = CompiledCron(cron_spec)
 
     def test_cron_same_hash(self):
         cron1 = CompiledCron(("H", "H", "*", "*", 6), hash_key="five")
         cron2 = CompiledCron(("H", "H", "*", "*", 6), hash_key="five")
+        self.assertEqual(cron1._cron_config, cron2._cron_config)
+
+    def test_cron_int_hash(self):
+        cron1 = CompiledCron(("H", "H", "*", "*", 6), hash_key=5)
+        cron2 = CompiledCron(("H", "H", "*", "*", 6), hash_key=5)
         self.assertEqual(cron1._cron_config, cron2._cron_config)
 
     def test_cron_different_hash(self):

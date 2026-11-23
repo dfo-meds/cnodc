@@ -71,6 +71,11 @@ class HaltInterrupt(KeyboardInterrupt):
     """This interrupt extends KeyboardInterrupt and is only raised when the system is shutting down."""
 
 
+class ImpossibleError(CodedError):
+    """ Raised when an unexpected condition is encountered that really should never be reached. """
+    CODE_SPACE = "IMPOSSIBLE"
+
+
 def ex_pretty(e: BaseException) -> str:
     """Formats an exception more nicely."""
     return f"{e.__class__.__name__}: {e!s}"
