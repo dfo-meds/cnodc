@@ -196,13 +196,13 @@ class NODBError(CodedError):
 
         if msg and any(x in msg.lower() for x in RECOVERABLE_MESSAGE_FRAGMENTS):
             self._is_db_available = False
-            self.is_transient = True
+            self._is_transient = True
 
         if self._state:
             if EType.CONNECTION in self._state.error_type:
                 self._is_db_available = False
             if EType.RECOVERABLE in self._state.error_type:
-                self.is_transient = True
+                self._is_transient = True
             if EType.SERIALIZATION in self._state.error_type:
                 self._is_retryable = True
 
