@@ -740,18 +740,23 @@ class BaseController(InstrumentedObject):
             if process_name in deregister_list:
                 deregister_list.remove(process_name)
 
-            # Process the configuration
-            proc_config, count = self._process_config_entry(
-                process_name, config[process_name]
-            )
+            try:
 
-            # Register the process
-            self._register_worker(
-                process_name,
-                config[process_name]["class_name"],
-                count,
-                proc_config,
-            )
+                # Process the configuration
+                proc_config, count = self._process_config_entry(
+                    process_name, config[process_name]
+                )
+
+                # Register the process
+                self._register_worker(
+                    process_name,
+                    config[process_name]["class_name"],
+                    count,
+                    proc_config,
+                )
+
+            except PipemanServiceError as ex:
+                self._log.warning("An error occurred registering the service %s", process_name, exc_info=(ex.__class__, ex, ex.__traceback__))
 
         # Deregister processes not found in current list
         for process_name in deregister_list:
