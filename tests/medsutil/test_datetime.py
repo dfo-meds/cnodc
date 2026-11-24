@@ -1,5 +1,6 @@
 import datetime
 import zoneinfo
+from unittest import expectedFailure
 
 from medsutil.awaretime import AwareDateTime, ScienceDateTime
 from tests.helpers.base_test_case import BaseTestCase, sub_tests
@@ -171,3 +172,8 @@ class TestDateTime(BaseTestCase):
         dt = AwareDateTime.today()
         dt2 = AwareDateTime.from_datetime(dt)
         self.assertIs(dt, dt2)
+
+    @expectedFailure
+    def test_old_utc_works(self):
+        x = AwareDateTime(1950, 1, 1, 0, 0, 0)
+        self.assertIsNotNone(x)
