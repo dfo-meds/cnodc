@@ -314,8 +314,8 @@ class ByteSequenceReader:
             [matches] if isinstance(matches, (bytes, bytearray)) else list(matches)
         )
         options = set()
-        min_length = 0
-        max_length = 0
+        min_length = None
+        max_length = None
         for o in m:
             o: bytes = bytes(o)
             o_len = len(o)
