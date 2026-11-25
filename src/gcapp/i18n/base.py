@@ -171,7 +171,7 @@ class DStringComposition(BaseDString):
         return DStringComposition(new_elements)
 
 
-class FormattableString(BaseDString):
+class FormattableString(BaseDString, abc.ABC):
     """A string that can be formatted"""
 
     def __init__(
