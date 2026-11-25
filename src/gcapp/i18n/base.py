@@ -398,8 +398,8 @@ class MLLink(MLString):
         super().__init__(language_map, *args, **kwargs)
 
     def _render(self, **kwargs):
-        text = super().render(**kwargs)
-        target = "" if not self.new_tab else " target='_blank'"
+        text = self._finish_render(super()._render(**kwargs))
+        target = "" if not self.new_tab else " target=\"_blank\""
         return markupsafe.Markup(
             f'<a href="{markupsafe.escape(self.link)}"{target}>{markupsafe.escape(text)}</a>'
         )  # nosec: B704  # trusted data only
