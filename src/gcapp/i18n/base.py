@@ -258,9 +258,17 @@ class MLString(FormattableString):
         :param kwargs: Formatting keyword arguments (see FormattableString)
         """
         super().__init__(*args, **kwargs)
-        self.language_map = (
-            language_map if isinstance(language_map, dict) else {"und": language_map}
+        self.language_map: dict[str, str] = (
+            {str(x): self._sanitize_one_input(y) for x, y in language_map.items()}
+            if isinstance(language_map, dict) else
+            {"und": self._sanitize_one_input(language_map)}
         )
+
+    @staticmethod
+    def _sanitize_one_input(str_in) -> str:
+        if str_in is None:
+            return ""
+        return str(str_in)
 
     def empty(self) -> bool:
         return all(not self.language_map[x] for x in self.language_map)
