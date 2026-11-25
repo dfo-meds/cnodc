@@ -135,8 +135,8 @@ class BaseDString(abc.ABC):
         """Implements str.format()"""
         return self._build(new_args=list(args), new_kwargs=kwargs)
 
-    def __copy__(self) -> BaseDString:
-        return self.copy()
+    def format_map(self, mapping: dict[str, t.Any]) -> t.Self:
+        return self._build(new_kwargs=mapping)
 
     def copy(self) -> BaseDString:
         """Copies the string by rebuilding it."""
