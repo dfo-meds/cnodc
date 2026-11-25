@@ -20,7 +20,10 @@ Each part can be any of the following:
   number generator to ensure stable hashes are selected.
 - Specific numbers may also be replaced with three-letter lowercase months or names of days of the week
 
-NB: Sunday is day "0".
+.. note::
+
+   Sunday is day 0, 7 is also mapped to 0 as well. Cron ranges like 5-7 will be treated as 5,6,0.
+
 
 There are several special cron phrases available that begin with an ampersand - these are replaced with
 the equivalent five-tuple below:
