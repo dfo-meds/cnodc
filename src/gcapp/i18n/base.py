@@ -537,7 +537,7 @@ def i18n_sort_key[T](
                 x = x[lang]
                 break
         else:
-            for lang, value in x.items():
+            for value in x.values():
                 if value:
                     x = value
                     break
