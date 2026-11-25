@@ -89,7 +89,7 @@ class TestCron(BaseTestCase):
             ("0 0 1 * *",
              AwareDateTime(2015, 12, 31, 3, 5, 0, 0),
              AwareDateTime(2016, 1, 1, 0, 0, 0)),
-            ("0 0 0 Feb-Mar *",
+            ("0 0 1 Feb-Mar *",
              AwareDateTime(2015, 1, 1, 0, 0, 0),
              AwareDateTime(2015, 2, 1, 0, 0, 0)),
             ("0 0 7 1 *",
