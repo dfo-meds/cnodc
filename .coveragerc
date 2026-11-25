@@ -1,10 +1,7 @@
 [run]
 cover_pylib = false
 source=
-    src/pipeman
-    src/medsutil
-    src/pipeman_cli
-    src/pipeman_service
+    src
 data_file = .coverage
 
 [report]
