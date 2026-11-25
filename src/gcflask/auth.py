@@ -4,6 +4,7 @@ Secure authentication and authorization system for Flask.
 
 import base64
 import binascii
+import datetime
 import enum
 import uuid
 
@@ -277,52 +278,71 @@ class SessionStore:
 
     def __init__(self):
         self._session_lifetime: int = 3600 * 24 * 30
+        self._session_key = "_session_uuid"
 
-    def verify_session(self):
+    def verify_session(self, _now: AwareDateTime | None = None) -> str:
         """Ensures the session is valid and active - otherwise it's created."""
-        if flask.has_request_context():
-            sess_id = flask.session.get("_session_uuid", None)
-            if sess_id is not None:
-                is_valid, expiry_time = self._get_session_info(sess_id)
-                if (not is_valid) or expiry_time < AwareDateTime.utcnow():
-                    self._invalidate_session(sess_id)
-                    self.create()
-            else:
-                self.create()
+        sess_id = self._get_current_session_id()
+        if sess_id is not None:
+            is_valid, expiry_time = self._get_session_info(sess_id)
+            if (not is_valid) or expiry_time < (_now or AwareDateTime.utcnow()):
+                self._invalidate_session(sess_id)
+                return self.create()
+            return sess_id
+        else:
+            return self.create()
 
-    def create(self):
+    def invalidate(self) -> str:
+        """Invalidates the current session and creates a new one."""
+        sess_id = self._get_current_session_id()
+        if sess_id is not None:
+            self._invalidate_session(sess_id)
+        return self.create()
+
+    def create(self) -> str:
         """Creates a new session, clearing any existing one for the user."""
+        sess_id = str(uuid.uuid4())
+        self._set_current_session_id(sess_id)
+        self._persist_session(
+            flask.session[self._session_key],
+            AwareDateTime.utcnow() + self._get_session_lifetime()
+        )
+        return sess_id
+
+    def refresh(self, _now: AwareDateTime | None = None) -> str:
+        """Refreshes the session, extending its lifetime."""
+        sess_id = self.verify_session(_now)
+        self._refresh_session(
+            sess_id,
+            AwareDateTime.utcnow() + self._get_session_lifetime()
+        )
+        return sess_id
+
+    def _get_current_session_id(self) -> str | None:
+        if flask.has_request_context():
+            return flask.session.get(self._session_key, None)
+        return None
+
+    def _clear_session(self):
         if flask.has_request_context():
             flask.session.clear()
-            flask.session["_session_uuid"] = str(uuid.uuid4())
-            self._persist_session(
-                flask.session["_session_uuid"],
-                AwareDateTime.utcnow() + flask.current_app.permanent_session_lifetime,
-            )
+
+    def _set_current_session_id(self, sess_id: str):
+        if flask.has_request_context():
+            flask.session.clear()
+            flask.session[self._session_key] = sess_id
             flask.session.permanent = True
             flask.session.modified = True
 
-    def invalidate(self):
-        """Invalidates the current session and creates a new one."""
+    def _renew_flask(self):
         if flask.has_request_context():
-            sess_id = flask.session.get("_session_uuid", None)
-            if sess_id is not None:
-                self._invalidate_session(sess_id)
-        self.create()
+            flask.session.permanent = True
+            flask.session.modified = True
 
-    def refresh(self):
-        """Refreshes the session, extending its lifetime."""
+    def _get_session_lifetime(self) -> datetime.timedelta:
         if flask.has_request_context():
-            sess_id = flask.session.get("_session_uuid", None)
-            self.verify_session()
-            if sess_id is not None:
-                self._refresh_session(
-                    sess_id,
-                    AwareDateTime.utcnow()
-                    + flask.current_app.permanent_session_lifetime,
-                )
-                flask.session.permanent = True
-                flask.session.modified = True
+            return flask.current_app.permanent_session_lifetime
+        return datetime.timedelta(seconds=self._session_lifetime)
 
     def _get_session_info(self, session_id: str) -> tuple[bool, AwareDateTime]:
         """Retrieves if the session is valid and its expiry time."""
