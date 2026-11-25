@@ -1,0 +1,4 @@
+foo:
+  bar: one
+  zazz: two
+foo2.zazz.py: three
