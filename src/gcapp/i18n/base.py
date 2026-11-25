@@ -287,8 +287,8 @@ class TString(FormattableString):
         return self.text_key == "" and self.default == ""
 
     @injector.inject
-    def _render(self, tm: TranslationManager = auto(), **kwargs):
-        return tm.get_text(self.text_key, self.default)
+    def _render(self, language: str | None = None, context: str | None = None,  tm: TranslationManager = auto(), **kwargs):
+        return tm.get_text(self.text_key, self.default, _language=language, _context=context)
 
     def _build(
         self,
