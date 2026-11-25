@@ -94,11 +94,6 @@ class BaseDString(abc.ABC):
     def __bool__(self) -> bool:
         return not self.empty()
 
-    @abc.abstractmethod
-    def empty(self) -> bool:
-        """Checks if the string is empty."""
-        raise NotImplementedError
-
     def __add__(self, o: BaseDString) -> BaseDString:
         return DStringComposition([self, o])
 
@@ -110,12 +105,31 @@ class BaseDString(abc.ABC):
             return self.format(*args)
         else:
             return self.format(args)
+
+    def __copy__(self) -> BaseDString:
+        return self.copy()
+
+    def __str__(self) -> str:
+        return self.render()
+
+    def __call__(self, **kwargs) -> str:
+        return self.render(**kwargs)
+
     def __getattr__(self, item):
         if item in self.TRANSFORMS:
             def _wrapped(*args, **kwargs):
                 return self._build(new_transforms=[(item, args, kwargs)])
             return _wrapped
         return getattr(str(self), item)
+
+    def __html__(self) -> markupsafe.Markup:
+        """Supports HTML output by Flask."""
+        return markupsafe.escape(self.render())
+
+    @abc.abstractmethod
+    def empty(self) -> bool:
+        """Checks if the string is empty."""
+        raise NotImplementedError
 
     def format(self, *args, **kwargs):
         """Implements str.format()"""
@@ -128,16 +142,6 @@ class BaseDString(abc.ABC):
         """Copies the string by rebuilding it."""
         return self._build()
 
-    def __str__(self) -> str:
-        return self.render()
-
-    def __call__(self, **kwargs) -> str:
-        return self.render(**kwargs)
-
-    def __html__(self) -> markupsafe.Markup:
-        """Supports HTML output by Flask."""
-        return markupsafe.escape(self.render())
-
     def render(self, **kwargs) -> str:
         """Actually turns the DString into a proper string."""
         return self._finish_render(self._render(**kwargs))
@@ -149,12 +153,6 @@ class BaseDString(abc.ABC):
 
     def _finish_render(self, x: str) -> str:
         return x
-
-    def upper(self):
-        return self._build(new_transforms=["upper"])
-
-    def lower(self):
-        return self._build(new_transforms=["lower"])
 
     @abc.abstractmethod
     def _build(
