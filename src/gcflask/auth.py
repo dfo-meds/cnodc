@@ -129,6 +129,7 @@ class BaseAuthenticationHandler:
         lockable: bool = False,
     ):
         """Creates a persistent login record."""
+        raise NotImplementedError
 
     def attempt_login_from_password(
         self, username: str, password: str
@@ -325,15 +326,19 @@ class SessionStore:
 
     def _get_session_info(self, session_id: str) -> tuple[bool, AwareDateTime]:
         """Retrieves if the session is valid and its expiry time."""
+        raise NotImplementedError
 
     def _refresh_session(self, session_id: str, valid_until: AwareDateTime):
         """Updates the expiry time of the session."""
+        raise NotImplementedError
 
     def _persist_session(self, session_id: str, valid_until: AwareDateTime):
         """Persists the session to the database."""
+        raise NotImplementedError
 
     def _invalidate_session(self, session_id: str):
         """Invalidates a session identifier."""
+        raise NotImplementedError
 
 
 @injector.injectable_global
