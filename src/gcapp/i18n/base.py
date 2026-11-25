@@ -70,6 +70,27 @@ class BaseDString(abc.ABC):
     to the context where it's being printed.
     """
 
+    TRANSFORMS: t.ClassVar[tuple[str, ...]] = (
+        "upper",
+        "lower",
+        "capitalize",
+        "casefold",
+        "center",
+        "expandtabs",
+        "join",
+        "lstrip",
+        "ljust",
+        "removeprefix",
+        "removesuffix",
+        "replace",
+        "rjust",
+        "rstrip",
+        "strip",
+        "swapcase",
+        "title",
+        "translate",
+    )
+
     def __bool__(self) -> bool:
         return not self.empty()
 
@@ -89,6 +110,12 @@ class BaseDString(abc.ABC):
             return self.format(*args)
         else:
             return self.format(args)
+    def __getattr__(self, item):
+        if item in self.TRANSFORMS:
+            def _wrapped(*args, **kwargs):
+                return self._build(new_transforms=[(item, args, kwargs)])
+            return _wrapped
+        return getattr(str(self), item)
 
     def format(self, *args, **kwargs):
         """Implements str.format()"""
@@ -134,7 +161,7 @@ class BaseDString(abc.ABC):
         self,
         new_args: list | None = None,
         new_kwargs: dict[str, t.Any] | None = None,
-        new_transforms: list[str] | None = None,
+        new_transforms: list[str | tuple[str, tuple] | tuple[str, tuple, dict]] | None = None,
     ):
         """Builds a copy of the string with additional arguments, keyword arguments, and transformations."""
         raise NotImplementedError
@@ -163,7 +190,7 @@ class DStringComposition(BaseDString):
         self,
         new_args: list | None = None,
         new_kwargs: dict[str, t.Any] | None = None,
-        new_transforms: list[str] | None = None,
+        new_transforms: list[str | tuple[str, tuple] | tuple[str, tuple, dict]] | None = None,
     ):
         new_elements = []
         for x in self._elements:
@@ -175,7 +202,7 @@ class FormattableString(BaseDString, abc.ABC):
     """A string that can be formatted"""
 
     def __init__(
-        self, *format_args, _transforms: list[str] | None = None, **format_kwargs
+        self, *format_args, _transforms: list[str | tuple[str, tuple] | tuple[str, tuple, dict]] | None = None, **format_kwargs
     ):
         """
         :param format_args: Arguments to render with
@@ -190,7 +217,12 @@ class FormattableString(BaseDString, abc.ABC):
         try:
             x = x.format(*self.format_args, **self.format_kwargs)
             for transform in self.transforms:
-                x = getattr(x, transform)()
+                if isinstance(transform, str):
+                    x = getattr(x, transform)()
+                else:
+                    args = transform[1] or []
+                    kwargs = (transform[2] or {}) if len(transform) > 2 else {}
+                    x = getattr(x, transform[0])(*args, **kwargs)
             return x
         except KeyError as ex:
             ex.add_note("string: " + str(x))
