@@ -5,7 +5,7 @@ from autoinject import injector
 from azure.core.exceptions import ResourceExistsError
 from zirconium import ApplicationConfig
 
-from medsutil.storage.azure_queues import AzureQueueWrapper
+from medsutil.storage.azure_queues import AzureQueueHandle
 from tests.helpers.base_test_case import BaseTestCase, skip_long_test
 
 
@@ -33,9 +33,8 @@ class TestLiveAzureQueues(BaseTestCase):
             raise SkipTest(f"issues creating a queue: {str(ex)}")
 
     def test_connection(self):
-        wrapper = AzureQueueWrapper(
-            self._account_name,
-            self._queue_name,
+        wrapper = AzureQueueHandle(
+            f"https://{self._account_name}.queue.core.windows.net/{self._queue_name}"
         )
         with wrapper.client() as qc:
             try:

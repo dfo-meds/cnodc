@@ -30,7 +30,10 @@ class AzureQueueIntakeWorker(AzureQueueWorker):
         })
 
     def process_message(self, body: str):
-        content = json.load_dict(body)
+        try:
+            content = json.load_dict(body)
+        except json.JSONDecodeError as ex:
+            raise AzureQueueIntakeError("Invalid JSON payload", 1002) from ex
         path = str(content.get("path", ""))
         if not path:
             raise AzureQueueIntakeError("Missing path", 1000)
