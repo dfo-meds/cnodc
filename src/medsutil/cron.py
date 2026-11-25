@@ -36,6 +36,11 @@ the equivalent five-tuple below:
 - `@midnight` -> `0 0 * * *`
 - `@hourly` -> `0 * * * *`
 
+.. note::
+
+   Cron specifications are case-insensitive - @WEEKLY and @weekly are treated the same.
+
+
 Cron times are run against the current system timezone unless a different timezone is provided.
 
 The specifications may be provided as a string (either a special phrase or a space-delimited expression)
@@ -420,6 +425,9 @@ def _expand_cron_str_piece(
     :raises CronSpecError: If the cron spec is invalid.
     """
 
+    # Cron is usually case-insensitive
+    piece = piece.lower()
+
     # Handle commas first by breaking them into pieces and recursing.
     if "," in piece:
         # Treat these as separate entries basically that we combine
@@ -453,7 +461,7 @@ def _expand_cron_str_piece(
             min_range = max_range = int(piece)
 
         # the special hash (a random value from our generator)
-        elif piece == "H":
+        elif piece == "h":
             min_range = max_range = rgen.randint(min_value, max_value)
 
         # any possible value
