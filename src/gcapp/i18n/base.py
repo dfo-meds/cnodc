@@ -246,6 +246,29 @@ class FormattableString(BaseDString, abc.ABC):
             self.transforms.extend(new_transforms)
 
 
+class PlainString(FormattableString):
+
+    def __init__(self, s: str, *args, **kwargs):
+        self._string = s
+        super().__init__(*args, **kwargs)
+
+    def empty(self) -> bool:
+        return str(self._string) == ""
+
+    def _render(self, **kwargs) -> str:
+        return str(self._string)
+
+    def _build(
+        self,
+        new_args: list | None = None,
+        new_kwargs: dict[str, t.Any] | None = None,
+        new_transforms: list[str] | None = None,
+    ) -> PlainString:
+        x = PlainString(self._string)
+        x._update_from(self, new_args, new_kwargs, new_transforms)
+        return x
+
+
 class TString(FormattableString):
     """A string that should be translated."""
 
