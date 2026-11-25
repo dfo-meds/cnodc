@@ -73,7 +73,7 @@ class ClickSystemMixin(System):
         # add all the commands we registered
         for module_name, module_object, registry_name in self._click_groups:
             self._click_app.add_command(
-                registry_name, dynamic_object(f"{module_name}.{registry_name}")
+                registry_name, dynamic_object(f"{module_name}.{module_object}")
             )
 
         # default setup command
