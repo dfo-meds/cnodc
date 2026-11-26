@@ -18,6 +18,8 @@ ANYONE_PRIVILEGE = "__anyone__"
 AUTHENTICATED_PRIVILEGE = "__authenticated__"
 """ Accessible by authenticated users only. """
 
+_SHIM_USER: AuthenticatedUser | None = None
+
 
 class AnyPermission:
     """Groups a list of permissions, of which the user must have at least one."""
@@ -188,4 +190,9 @@ def current_user() -> AuthenticatedUser | AnonymousUser:
 
     if flask.has_request_context():
         return flask_login.current_user
+
+    # this is for testing only!
+    global _SHIM_USER
+    if _SHIM_USER:
+        return _SHIM_USER
     return AnonymousUser()

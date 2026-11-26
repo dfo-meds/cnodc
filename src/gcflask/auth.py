@@ -16,7 +16,7 @@ import zrlog
 from autoinject import auto, injector
 
 from gcapp.i18n.base import LanguageDetector, TranslationManager
-from gcflask.user import AnonymousUser, AuthenticatedUser
+from gcflask.user import AnonymousUser, AuthenticatedUser, current_user
 from medsutil.awaretime import AwareDateTime
 from medsutil.dynamic import dynamic_object
 from medsutil.exceptions import CodedError
@@ -304,7 +304,7 @@ class SessionStore:
         sess_id = str(uuid.uuid4())
         self._set_current_session_id(sess_id)
         self._persist_session(
-            flask.session[self._session_key],
+            sess_id,
             AwareDateTime.utcnow() + self._get_session_lifetime()
         )
         return sess_id
@@ -344,7 +344,7 @@ class SessionStore:
             return flask.current_app.permanent_session_lifetime
         return datetime.timedelta(seconds=self._session_lifetime)
 
-    def _get_session_info(self, session_id: str) -> tuple[bool, AwareDateTime]:
+    def _get_session_info(self, session_id: str) -> tuple[bool, AwareDateTime | None]:
         """Retrieves if the session is valid and its expiry time."""
         raise NotImplementedError
 
@@ -412,6 +412,14 @@ class AuthenticationManager:
     def anonymous_user(self) -> fl.AnonymousUserMixin:
         return AnonymousUser()
 
+    def get_redirect(self, endpoint: str, with_next: bool = False, **kwargs) -> flask.Response:
+        if with_next:
+            kwargs["next_url"] = self.secure_ops.timed_serializer.dumps(flask.request.url)
+        return flask.redirect(flask.url_for(
+            endpoint,
+            **kwargs
+        ))
+
     def unauthorized_handler(
         self, result: AuthResult = AuthResult.DENY, is_api_call: bool = False
     ) -> flask.Response:
@@ -428,25 +436,15 @@ class AuthenticationManager:
             return flask.abort(403)
 
         # if not logged in, return the login required page
-        if not fl.current_user.is_authenticated:
-            return flask.redirect(
-                flask.url_for(
-                    self._login_required_redirect,
-                    next_url=self.secure_ops.timed_serializer.dumps(flask.request.url),
-                )
-            )
+        if not current_user().is_authenticated:
+            return self.get_redirect(self._login_required_redirect, True)
 
         # if the result indicated we should go to the splash page, we do that
         if result is AuthResult.SPLASH:
-            return flask.redirect(
-                flask.url_for(
-                    self._csrf_redirect,
-                    next_url=self.secure_ops.timed_serializer.dumps(flask.request.url),
-                )
-            )
+            return self.get_redirect(self._csrf_redirect, True)
 
         # otherwise, go to the forbidden page
-        return flask.redirect(flask.url_for(self._forbidden_redirect))
+        return self.get_redirect(self._forbidden_redirect, False)
 
     def endpoint_login(self, redirect_to: str | None = None) -> flask.Response | str:
         """Handles a request to login via one of the available handlers.
@@ -460,7 +458,7 @@ class AuthenticationManager:
 
         :raises werkzeug.exceptions.HTTPException: When there are no registered login handlers.
         """
-        if fl.current_user.is_authenticated:
+        if current_user().is_authenticated:
             return self.login_success(redirect_to)
         elif len(self._interactive_managers) > 1:
             return flask.render_template(
@@ -480,7 +478,7 @@ class AuthenticationManager:
 
         :raises werkzeug.exceptions.HTTPException: If the requested handler does not exist.
         """
-        if fl.current_user.is_authenticated:
+        if current_user().is_authenticated:
             return self.login_success()
         elif handler_name not in self._interactive_managers:
             return flask.abort(404)
@@ -529,7 +527,7 @@ class AuthenticationManager:
             lang = ""
         if next_url is not None:
             return flask.redirect(next_url)
-        return flask.redirect(flask.url_for(self._login_redirect, lang=lang))
+        return self.get_redirect(self._login_redirect, lang=lang)
 
     def endpoint_logout(self) -> flask.Response | str:
         """Logouts out the current user."""
@@ -555,7 +553,7 @@ class AuthenticationManager:
 
     def logout_success(self) -> flask.Response:
         """Returns a redirect to the logout page."""
-        return flask.redirect(flask.url_for(self._logout_redirect))
+        return self.get_redirect(self._logout_redirect)
 
     def request_loader(self, request: flask.Request) -> AuthenticatedUser | None:
         """Attempts a login from a request header."""
