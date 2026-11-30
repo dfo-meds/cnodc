@@ -591,9 +591,12 @@ def compare_child_records(
         b_coord = b.coordinates.ideal(k)
         if a_coord is None or b_coord is None:
             continue
+        comparison = compare_elements(a_coord, b_coord)
+        if comparison is None:
+            continue
         if agreements is None:
             agreements = 0
-        agreements += compare_elements(a_coord, b_coord)
+        agreements += comparison
     return agreements
 
 
