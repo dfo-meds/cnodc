@@ -107,6 +107,7 @@ class NODBStartQC(NewObservationsWorkflowWorker):
             if working_uuids:
                 batch = NODBBatch()
                 self.db.insert_object(batch)
+                # TODO: we should not override existing batch IDs here?!!!
                 NODBWorkingRecord.bulk_set_batch_uuid(
                     self.db, batch_uuid=batch.batch_uuid, working_uuids=working_uuids
                 )
