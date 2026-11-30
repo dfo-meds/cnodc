@@ -42,16 +42,17 @@ class NODBCreationResult:
         obs_uuid: str,
         received_date: datetime.date,
         dupe_action: CreationResultType,
-        other_items: dict[RelationshipAction, set[tuple[str, datetime.date]]],
+        other_items: dict[RelationshipAction, set[tuple[str, datetime.date]]] | None = None,
     ):
         self.obs_uuid = obs_uuid
         self.received_date = received_date
         self.action = dupe_action
         self.merge_with = set()
+        rels = other_items or {}
         if RelationshipAction.MERGE in other_items:
-            self.merge_with.update(other_items[RelationshipAction.MERGE])
+            self.merge_with.update(rels[RelationshipAction.MERGE])
         self.relationships = {
-            k: v for k, v in other_items.items() if k is not RelationshipAction.MERGE
+            k: v for k, v in rels.items() if k is not RelationshipAction.MERGE
         }
 
 
