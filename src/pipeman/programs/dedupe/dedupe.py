@@ -307,10 +307,11 @@ class NODBDuplicateCheck(QualityController):
 
         a_better = results.get(CompareResult.A_BETTER, 0)
         b_better = results.get(CompareResult.B_BETTER, 0)
-        if a_better > 0 and b_better > 0:
-            return RelationshipAction.MERGE
-        elif b_better > 0:
-            return RelationshipAction.B_IS_DUPLICATE
+        if a_better > 0:
+            if b_better > 0:
+                return RelationshipAction.MERGE
+            else:
+                return RelationshipAction.B_IS_DUPLICATE
         else:
             return RelationshipAction.A_IS_DUPLICATE
 
