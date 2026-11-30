@@ -83,14 +83,14 @@ except ModuleNotFoundError:
     def dumpb(__obj: ct.SupportsExtendedJson, /) -> bytes:
         """Returns a JSON string in utf-8 encoding from the given JSON-compatible object."""
         try:
-            return json.dumps(__obj, default=_clean_for_json).encode("utf-8")
+            return json.dumps(__obj, default=_clean_for_json, separators=(',', ':')).encode("utf-8")
         except TypeError as ex:
             raise JSONEncodeError(str(ex), 1002) from ex
 
     def dumps(__obj: ct.SupportsExtendedJson, /) -> str:
         """Returns a JSON string for the given object."""
         try:
-            return json.dumps(__obj, default=_clean_for_json)
+            return json.dumps(__obj, default=_clean_for_json, separators=(',', ':'))
         except TypeError as ex:
             raise JSONEncodeError(str(ex), 1002) from ex
 
