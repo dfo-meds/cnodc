@@ -73,4 +73,4 @@ class SendToAzureQueue(FlowCB):
             "sarra-gts": sarra_message.get("gts", None),
             "source": "sarracenia",
         }
-        return json.dumps(azure_message)
+        return json.dumps({x: y for x, y in azure_message.items() if y is not None}, separators=(',', ':'))
