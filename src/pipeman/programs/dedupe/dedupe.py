@@ -406,7 +406,7 @@ class NODBDuplicateCheck(QualityController):
                 yield CompareResult.B_BETTER
         elif b is None or b.is_empty():
             yield CompareResult.A_BETTER
-        elif a.is_empty() or b.is_science_number():
+        elif a.is_science_number() or b.is_science_number():
             yield self.compare_parameter(a, b)
         elif a.is_iso_datetime() and b.is_iso_datetime():
             yield self.compare_datetimes(a, b)
