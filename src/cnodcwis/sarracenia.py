@@ -64,10 +64,13 @@ class SendToAzureQueue(FlowCB):
             "path": str(file_path).replace(self._azure_root, self._azure_base),
             "workflow": self._workflow,
             "filename": file_path.name,
-            "last-modified-date": sarra_message.get("mtime", ""),
-            "sarra-pub-time": sarra_message.get("pubTime", ""),
-            "sarra-topic": sarra_message.get("topic", ""),
-            "sarra-source": sarra_message.get("source", ""),
+            "last-modified-date": sarra_message.get("mtime", None),
+            "sarra-pub-time": sarra_message.get("pubTime", None),
+            "sarra-topic": sarra_message.get("topic", None),
+            "sarra-source": sarra_message.get("source", None),
+            "sarra-content-type": sarra_message.get("contentType", None),
+            "sarra-identity": sarra_message.get("identity", None),
+            "sarra-gts": sarra_message.get("gts", None),
             "source": "sarracenia",
         }
         return json.dumps(azure_message)
