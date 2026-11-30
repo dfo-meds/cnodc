@@ -134,7 +134,7 @@ class NODBDuplicateCheck(QualityController):
             reviewable,
         )
         self.add_record_action(
-            SetQualityCheck(check_no=QualityCheckFlags.DEDUPLICATE), reviewable
+            SetQualityCheck(check_no=QualityCheckFlags.DEDUPLICATE), False
         )
 
     def build_relationship_candidate_list(
