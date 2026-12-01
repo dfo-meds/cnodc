@@ -19,18 +19,17 @@ class AsciiDecoder(GtsSubDecoder):
     def decode_from_bytes(
         self,
         content: bytes,
-        header: str,
-        received_date: AwareDateTime | None = None,
+        received_date: AwareDateTime,
     ) -> list[ParentRecord]:
         return self.decode_message(
-            header, content.decode("ascii"), received_date
+            content.decode("ascii"),
+            received_date,
         )
 
     def decode_message(
         self,
-        header: str,
         ascii_message: str,
-        received_date: AwareDateTime | None = None,
+        received_date: AwareDateTime
     ) -> list[ParentRecord]:
         # Remove irrelevant trailing characters
         ascii_message = ascii_message.strip()
@@ -44,18 +43,10 @@ class AsciiDecoder(GtsSubDecoder):
         while "  " in ascii_message:
             ascii_message = ascii_message.replace("  ", " ")
 
-        rdate = AwareDateTime.utcnow() if received_date is None else received_date
-
         # Build and return the record
         record = ParentRecord()
-        record.metadata["GTSHeaderFullDate"] = self.calculate_gts_header_date(
-            header, rdate
-        )
-        record.metadata["GTSHeader"] = header
         record.metadata["WMOAsciiCodeForm"] = ascii_message[0:4]
-        record.metadata["CNODCIsBroadcast"] = 1
-        record.metadata["CNODCDataMode"] = "RT"
-        self._decode_message(record, ascii_message[4:].strip().split(" "), rdate)
+        self._decode_message(record, ascii_message[4:].strip().split(" "), received_date)
         record.add_history_action(
             message="record created",
             source_name=self.source_name,

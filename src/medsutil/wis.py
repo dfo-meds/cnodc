@@ -1,7 +1,11 @@
 import enum
 import typing as t
 
+from medsutil.awaretime import AwareDateTime
 from medsutil.byteseq import ByteSequenceReader
+from medsutil import json
+from medsutil.ocproc2 import ParentRecord
+from medsutil.vlq import vlq_encode
 
 
 class WISMessageType(enum.Enum):
@@ -16,53 +20,156 @@ class WISMessage:
     def __init__(self,
                  message_type: WISMessageType,
                  content: bytes,
-                 wmo_type: str = "",
-                 processing_center: str = "",
-                 reporting_time: str = "",
-                 optional_group: str | None = None):
+                 metadata: dict[str, str | None]):
         self.message_type = message_type
         self.content = content
-        self.wmo_type = wmo_type
-        self.processing_center = processing_center
-        self.reporting_time = reporting_time
-        self.optional_group = optional_group
+        self.metadata = {x: y for x, y in metadata.items() if y is not None}
 
-    def basename(self) -> str:
-        if self.optional_group:
-            return "_".join((
-                self.wmo_type,
-                self.processing_center,
-                self.reporting_time,
-                self.optional_group
-            ))
+    @property
+    def gts1_designator(self) -> str | None:
+        return self.metadata.get("gts1_designator", None)
+
+    @property
+    def gts1_processing_centre(self) -> str | None:
+        return self.metadata.get("gts1_processing_centre", None)
+
+    @property
+    def gts1_reporting_time(self) -> str | None:
+        return self.metadata.get("gts1_reporting_time", None)
+
+    @property
+    def gts1_optional_group(self) -> str | None:
+        return self.metadata.get("gts1_optional_group", None)
+
+    @property
+    def wis2_topic(self) -> str | None:
+        return self.metadata.get("wis2_topic", None)
+
+    @property
+    def wis2_pub_time(self) -> str | None:
+        return self.metadata.get("wis2_pub_time", None)
+
+    @property
+    def wis2_data_identifier(self) -> str | None:
+        return self.metadata.get("wis2_data_identifier", None)
+
+    @property
+    def wis2_dataset_identifier(self) -> str | None:
+        return self.metadata.get("wis2_dataset_identifier", None)
+
+    @property
+    def wis2_producer(self) -> str | None:
+        return self.metadata.get("wis2_producer", None)
+
+    @property
+    def received_date(self) -> AwareDateTime:
+        dt = self.metadata.get("received_date", None)
+        if dt:
+            return AwareDateTime.fromisoformat(dt)
         else:
-            return "_".join((
-                self.wmo_type,
-                self.processing_center,
-                self.reporting_time
-            ))
+            return AwareDateTime.utcnow()
 
-    def original_header(self) -> bytearray:
-        ba = bytearray()
-        ba.extend(self.wmo_type.encode('ascii'))
-        ba.extend(b' ')
-        ba.extend(self.processing_center.encode('ascii'))
-        ba.extend(b' ')
-        ba.extend(self.reporting_time.encode('ascii'))
-        if self.optional_group:
-            ba.extend(b' ')
-            ba.extend(self.optional_group.encode('ascii'))
-        return ba
+    @property
+    def is_correction(self) -> bool:
+        code = self.gts1_optional_group
+        return bool(code and code[0] in ("C", "A", "P"))
+
+    def update_parent_record(self, record: ParentRecord):
+        record.metadata["CNODCIsBroadcast"] = True
+        if self.gts1_designator:
+            record.metadata["GTSDesignator"] = self.gts1_designator
+        if self.gts1_processing_centre:
+            record.metadata["GTSCentre"] = self.gts1_processing_centre
+        if self.gts1_reporting_time:
+            record.metadata["GTSHeaderTime"] = self.gts1_reporting_time
+            record.metadata["WISTime"] = self.calculate_gts_header_date(str(self.gts1_reporting_time), self.received_date)
+        if self.wis2_topic:
+            record.metadata["WIS2Topic"] = self.wis2_topic
+        if self.wis2_pub_time:
+            record.metadata["WISTime"] = self.wis2_pub_time
+        if self.wis2_producer:
+            record.metadata["WIS2Producer"] = self.wis2_producer
+        if self.wis2_data_identifier:
+            record.metadata["WIS2DataID"] = self.wis2_data_identifier
+        if self.wis2_dataset_identifier:
+            record.metadata["WIS2DatasetID"] = self.wis2_dataset_identifier
+
+    def encode(self) -> t.Iterator[bytes]:
+        data = {
+            "message_type": self.message_type.value,
+            **self.metadata
+        }
+        encoded = json.dumpb(data)
+        yield b"WJSN"
+        yield vlq_encode(len(encoded))
+        yield encoded
+        yield vlq_encode(len(self.content))
+        yield self.content
+
+    @staticmethod
+    def calculate_gts_header_date(yygggg: str, rdate: AwareDateTime) -> str:
+        if len(yygggg) != 6:
+            raise ValueError("GTS date component is invalid length")
+        if not yygggg.isdigit():
+            raise ValueError("GTS date component has invalid characters")
+        day, hour, minute = int(yygggg[0:2]), int(yygggg[2:4]), int(yygggg[4:])
+        dt_check = rdate.replace(day=day, hour=hour, minute=minute, second=0)
+        # if in the future compared to rdate, then we need to go to the previous month
+        if dt_check > rdate:
+            if rdate.month == 1:
+                dt_check = rdate.replace(
+                    year=rdate.year - 1,
+                    month=12,
+                    day=day,
+                    hour=hour,
+                    minute=minute,
+                    second=0,
+                )
+            else:
+                dt_check = rdate.replace(
+                    month=rdate.month - 1, day=day, hour=hour, minute=minute, second=0
+                )
+        return dt_check.isoformat()
+
+    @staticmethod
+    def decode(reader: ByteSequenceReader) -> WISMessage:
+        reader.consume(7)
+        header_size = reader.consume_vlq_int()
+        header = json.load_dict(reader.consume(header_size))
+        content_size = reader.consume_vlq_int()
+        content = reader.consume(content_size)
+        mtype = WISMessageType(header.pop("message_type"))
+        return WISMessage(mtype, content, t.cast(dict[str, str | None], header))
+
 
 
 class WISMessageParser:
 
     WHITESPACE = bytes([13, 10, 32, 3, 4, 0, 9])
 
-    def __init__(self, reader: ByteSequenceReader):
+    ACCEPTED_HEADERS: tuple[str, ...] = (
+        "received",
+        "topic",
+        "pub-time",
+        "data-id",
+        "dataset-id",
+        "producer",
+        "message-id",
+        "gts-ttaaii",
+        "gts-cccc",
+        "gts-yygggg",
+        "gts-bbb",
+    )
+
+    def __init__(self,
+                 reader: ByteSequenceReader,
+                 submission_headers: dict[str, str | None | dict[str, str | int | None]]):
         self.reader = reader
         self._invalid_header: str | None = None
         self._invalid_buffer: list[bytes] = []
+        self._headers = submission_headers
+        if not self._headers.get("received", None):
+            self._headers["received"] = AwareDateTime.utcnow().isoformat()
 
     def split_messages(self) -> t.Generator[WISMessage, None, None]:
         for header in self._find_headers():
@@ -81,6 +188,8 @@ class WISMessageParser:
             return self._extract_grib_message(header)
         elif msg_type[0] == msg_type[1] and msg_type[2] == msg_type[3]:
             return self._extract_tac_message(header)
+        elif msg_type == b"WJSN":
+            return WISMessage.decode(self.reader)
         else:
             return self._extract_invalid_message(header)
 
@@ -90,7 +199,7 @@ class WISMessageParser:
         return WISMessage(
             WISMessageType.BUFR,
             self.reader.consume(length),
-            **self._extract_from_header(header)
+            self._extract_metadata(header)
         )
 
     def _extract_grib_message(self, header: str):
@@ -99,7 +208,7 @@ class WISMessageParser:
         return WISMessage(
             WISMessageType.GRIB,
             self.reader.consume(length),
-            **self._extract_from_header(header)
+            self._extract_metadata(header)
         )
 
     def _extract_tac_message(self, header: str):
@@ -107,7 +216,7 @@ class WISMessageParser:
         return WISMessage(
             WISMessageType.TAC,
             body,
-            **self._extract_from_header(header)
+            self._extract_metadata(header)
         )
 
     def _build_invalid_message(self):
@@ -116,7 +225,7 @@ class WISMessageParser:
             return_message = WISMessage(
                 WISMessageType.UNKNOWN,
                 b''.join(self._invalid_buffer),
-                **self._extract_from_header(self._invalid_header)
+                self._extract_metadata(self._invalid_header)
             )
             self._invalid_buffer.clear()
         return return_message
@@ -129,17 +238,31 @@ class WISMessageParser:
         self._invalid_buffer.append(self.reader.consume_line(False))
         return return_message
 
-    def _extract_from_header(self, header: str) -> dict[str, t.Any]:
-        if not header:
-            return {}
-        pieces = header.split(" ")
-        header_info = {
-            "wmo_type": pieces[0],
-            "processing_center": pieces[1],
-            "reporting_time": pieces[2]
+    def _extract_metadata(self, header: str) -> dict[str, t.Any]:
+        header_info: dict[str, str | int | None] = {
+            "wis2_topic": t.cast(str | None, self._headers.get("topic", None)),
+            "wis2_pub_time": t.cast(str | None, self._headers.get("pub-time", None)),
+            "received_date": t.cast(str | None, self._headers.get("received", None)),
+            "wis2_data_identifier": t.cast(str | None, self._headers.get("data-id", None)),
+            "wis2_dataset_identifier": t.cast(str | None, self._headers.get("dataset-id", None)),
+            "wis2_producer": t.cast(str | None, self._headers.get("producer", None))
         }
-        if len(pieces) > 3:
-            header_info["optional_group"] = pieces[3]
+        if header:
+            pieces = header.split(" ")
+            header_info.update({
+                "gts1_designator": pieces[0],
+                "gts1_processing_center": pieces[1],
+                "gts1_reporting_time": pieces[2],
+                "gts1_optional_group": pieces[3] if len(pieces) > 3 else None,
+            })
+        else:
+            header_info.update({
+                "gts1_designator": t.cast(str | None, self._headers.get("gts-ttaaii", None)),
+                "gts1_processing_center": t.cast(str | None, self._headers.get("gts-cccc", None)),
+                # These two below aren't in the spec, possibly should derive from reporting time
+                "gts1_reporting_time": t.cast(str | None, self._headers.get("gts-yygggg", None)),
+                "gts1_optional_group": t.cast(str | None, self._headers.get("gts-bbb", None)),
+            })
         return header_info
 
     def _find_headers(self) -> t.Iterable[str]:

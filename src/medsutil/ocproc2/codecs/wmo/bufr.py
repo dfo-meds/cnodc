@@ -233,18 +233,14 @@ class Bufr4Decoder(GtsSubDecoder):
     def decode_from_bytes(
         self,
         content: bytes,
-        header: str,
-        received_date: AwareDateTime | None = None,
+        received_date: AwareDateTime
     ) -> list[ParentRecord]:
         if int(content[7]) != 4:
             raise CNODCError("Only BUFR4 is supported", "BUFR_DECODE", 2000)
-        rdate = AwareDateTime.utcnow() if received_date is None else received_date
-        instance = _Bufr4Decoder(self.bufr_tables, header, content)
+        instance = _Bufr4Decoder(self.bufr_tables, content)
         return [
             x
-            for x in instance.convert_to_records(
-                self.calculate_gts_header_date(header, rdate)
-            )
+            for x in instance.convert_to_records()
         ]
 
 
@@ -360,37 +356,42 @@ class _Bufr4Encoder:
             local_table_version=local_table_version,
         )
         encoder = Encoder()
-        message = encoder.process(
-            [
-                self._build_section_one(),
-                self._build_section_two(
-                    master_table_number=master_table_number,
-                    master_table_version=master_table_version,
-                    local_table_version=local_table_version,
-                    originating_centre=originating_centre,
-                    originating_subcentre=originating_subcentre,
-                    data_category=metadata.best(
-                        "BUFRDataCategory", default=31, coerce=int
-                    ),
-                    year=earliest.year,
-                    month=earliest.month,
-                    day=earliest.day,
-                    hour=earliest.hour,
-                    minute=earliest.minute,
-                    second=earliest.second,
+        build_section_two = False
+        content = [
+            self._build_section_zero(),
+            self._build_section_one(
+                master_table_number=master_table_number,
+                master_table_version=master_table_version,
+                local_table_version=local_table_version,
+                originating_centre=originating_centre,
+                originating_subcentre=originating_subcentre,
+                data_category=metadata.best(
+                    "BUFRDataCategory", default=31, coerce=int
                 ),
-                self._build_section_three(
-                    subsets=len(self._records),
-                    descriptors=descriptors,
-                    is_observed=metadata.best(
-                        "BUFRIsObservation", coerce=int, default=1
-                    )
-                    == 1,
-                ),
-                self._build_section_four(descriptors=descriptors),
-                self._build_section_five(),
-            ]
-        )
+                year=earliest.year,
+                month=earliest.month,
+                day=earliest.day,
+                hour=earliest.hour,
+                minute=earliest.minute,
+                second=earliest.second,
+                has_optional_section=build_section_two,
+            ),
+        ]
+        if build_section_two:
+            content.append(self._build_section_two())
+        content.extend((
+            self._build_section_three(
+                subsets=len(self._records),
+                descriptors=descriptors,
+                is_observed=metadata.best(
+                    "BUFRIsObservation", coerce=int, default=1
+                )
+                == 1,
+            ),
+            self._build_section_four(descriptors=descriptors),
+            self._build_section_five()
+        ))
+        message = encoder.process(content)
         return message.serialized_bytes
 
     def earliest_time(self) -> AwareDateTime:
@@ -412,14 +413,14 @@ class _Bufr4Encoder:
             return [int(x) for x in self._default_template.split(",")]
         raise ValueError("No template found")
 
-    def _build_section_one(self) -> list:
+    def _build_section_zero(self) -> list:
         return [
             "BUFR",  # Indicates bufr message
             0,  # Let pybufrkit handle the length
             4,  # version of BUFR
         ]
 
-    def _build_section_two(
+    def _build_section_one(
         self,
         originating_centre: int,
         originating_subcentre: int,
@@ -435,6 +436,7 @@ class _Bufr4Encoder:
         local_subcategory: int = 0,
         master_table_version: int = 33,
         local_table_version: int = 0,
+        has_optional_section: bool = False,
     ) -> list:
         return [
             0,  # Let pybufrkit handle the length
@@ -442,7 +444,7 @@ class _Bufr4Encoder:
             originating_centre,
             originating_subcentre,
             0,  # update sequence number
-            False,  # is optional sequence present? true/false
+            has_optional_section,  # is optional sequence present? true/false
             "0000000",
             data_category,
             data_subcategory,
@@ -456,6 +458,18 @@ class _Bufr4Encoder:
             minute,
             second,
             "",  # additional local data
+        ]
+
+    def _build_section_two(self):
+        data: list[bytes] = []
+        for record in self._records:
+            data_mode = record.metadata.best("CNODCDataMode", default="??", coerce=str)
+            obs_id = record.metadata.best("CNODCObservationID", default="", coerce=str)
+            data.append(f"{data_mode}\x1F{obs_id}".encode("utf-8"))
+        return [
+            0,  # let pybufrkit handle the length
+            0,  # reserved byte
+            bytes(b"CNODC1\x1D" + b"\x1E".join(data))
         ]
 
     def _build_section_three(
@@ -678,10 +692,9 @@ class _Bufr4Encoder:
 
 class _Bufr4Decoder:
     def __init__(
-        self, bufr_tables: BufrCodeMap, header: str, content: bytearray | bytes
+        self, bufr_tables: BufrCodeMap, content: bytearray | bytes
     ):
         self.bufr_tables = bufr_tables
-        self.header = header
         self._log = zrlog.get_logger("ocproc2.codecs.wmo.bufr.decode")
         decoder = Decoder()
         self.raw_content = content
@@ -694,8 +707,8 @@ class _Bufr4Decoder:
         self.source_version = "1.0"
 
     def warn(self, message, ctx: OPSContext):
-        message = "{txt} [{hierarchy}] [{header}]".format(
-            txt=message, header=self.header, hierarchy=ctx.extras["hierarchy"]
+        message = "{txt} [{hierarchy}]".format(
+            txt=message, hierarchy=ctx.extras["hierarchy"]
         )
         self._log.warning(message)
         ctx.parent.add_history_entry(
@@ -706,21 +719,9 @@ class _Bufr4Decoder:
             message_type=MessageType.WARNING,
         )
 
-    def convert_to_records(self, full_date: str) -> t.Iterable[ocproc2.ParentRecord]:
-        pieces = self.header.split(" ")
-        try:
-            if pieces[3][0] in ("C", "A", "P"):
-                raise CNODCError(
-                    "BUFR decoder not configured to properly handle CCx AAx or Pxx messages",
-                    "BUFR_DECODE",
-                    1000,
-                )
-        except IndexError:
-            pass
+    def convert_to_records(self,) -> t.Iterable[ocproc2.ParentRecord]:
         descriptors = [x for x in self.message.unexpanded_descriptors.value]
         common_metadata = {
-            "GTSHeader": self.header,
-            "GTSHeaderFullDate": full_date,
             "BUFRDescriptors": ocproc2.SingleElement(descriptors),
             "BUFROriginCentre": self.message.originating_centre.value,
             "BUFROriginSubcentre": self.message.originating_subcentre.value,
@@ -729,8 +730,6 @@ class _Bufr4Decoder:
             "BUFRLocalTableVersion": self.message.local_table_version.value,
             "BUFRMasterTable": self.message.master_table_number.value,
             "BUFRIsObservation": 1 if self.message.is_observation.value else 0,
-            "CNODCIsBroadcast": 1,
-            "CNODCDataMode": "RT",
             "BUFRMessageTime": awaretime.AwareDateTime(
                 year=self.message.year.value,
                 month=self.message.month.value,
@@ -741,14 +740,35 @@ class _Bufr4Decoder:
                 tzinfo="Etc/UTC",
             ).isoformat(),
         }
+
+        mode_and_ids = self._load_cnodc_section2()
         for n in range(self.message.n_subsets.value):
-            yield self._convert_subset_to_record(n, common_metadata)
+            yield self._convert_subset_to_record(n, common_metadata, mode_and_ids)
+
+    def _load_cnodc_section2(self) -> list[dict[str, str]]:
+        if self.message.is_section2_presents:
+            content: bytes = self.message.sections[2].local_bits
+            if content.startswith(b"CNODC1\x1D"):
+                return self._build_cnodc1_list(content[7:])
+        return []
+
+    def _build_cnodc1_list(self, content: bytes) -> list[dict[str, str]]:
+        data = []
+        for part in content.split(b"\x1E"):
+            pieces = part.split(b"\x1F", maxsplit=1)
+            data.append({
+                "CNODCDataMode": pieces[0].decode("ascii") if pieces[0] in (b"RT", b"DM") else None,
+                "CNODCObservationID": pieces[1].decode("utf-8") if len(pieces) > 1 else None,
+            })
+        return data
 
     def _convert_subset_to_record(
-        self, subset_number: int, common_metadata: dict
+        self, subset_number: int, common_metadata: dict, mode_and_ids: list[dict[str, str]]
     ) -> ocproc2.ParentRecord:
         self._log.debug("Decoding subset %s", subset_number + 1)
         context = OPSContext(ocproc2.ParentRecord())
+        if mode_and_ids:
+            context.parent.metadata.update(mode_and_ids.pop(0))
         context.extras["subset"] = subset_number
         context.extras["hierarchy"] = [str(subset_number)]
         context.parent.metadata.update(common_metadata)

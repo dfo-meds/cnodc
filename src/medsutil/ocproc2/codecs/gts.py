@@ -14,8 +14,7 @@ class GtsSubDecoder:
     def decode_from_bytes(
         self,
         content: bytes,
-        header: str,
-        received_date: AwareDateTime | None = None,
+        received_date: AwareDateTime,
     ) -> list[ParentRecord]:
         raise NotImplementedError  # pragma: no coverage (default)
 
@@ -23,35 +22,6 @@ class GtsSubDecoder:
         self, record: t.Iterable[ParentRecord], **kwargs
     ) -> t.Iterable[bytes | bytearray]:
         raise NotImplementedError
-
-    @staticmethod
-    def calculate_gts_header_date(header: str, rdate: AwareDateTime) -> str:
-        pieces = header.split(" ", maxsplit=3)
-        if len(pieces) < 3:
-            raise ValueError("Invalid GTS header")
-        yygggg = pieces[2]
-        if len(yygggg) != 6:
-            raise ValueError("GTS date component is invalid length")
-        if not yygggg.isdigit():
-            raise ValueError("GTS date component has invalid characters")
-        day, hour, minute = int(yygggg[0:2]), int(yygggg[2:4]), int(yygggg[4:])
-        dt_check = rdate.replace(day=day, hour=hour, minute=minute, second=0)
-        # if in the future compared to rdate, then we need to go to the previous month
-        if dt_check > rdate:
-            if rdate.month == 1:
-                dt_check = rdate.replace(
-                    year=rdate.year - 1,
-                    month=12,
-                    day=day,
-                    hour=hour,
-                    minute=minute,
-                    second=0,
-                )
-            else:
-                dt_check = rdate.replace(
-                    month=rdate.month - 1, day=day, hour=hour, minute=minute, second=0
-                )
-        return dt_check.isoformat()
 
 
 class GtsCodec(BaseCodec):
@@ -92,56 +62,65 @@ class GtsCodec(BaseCodec):
     def _decode_messages(
         self, data: ct.ByteStrings, options: dict
     ) -> t.Iterable[DecodeResult]:
-        parser = WISMessageParser(ByteSequenceReader(data))
-        rdate = options.get("received_date", None)
+        headers = {
+            x: options.get(x, None)
+            for x in WISMessageParser.ACCEPTED_HEADERS
+        }
+        parser = WISMessageParser(ByteSequenceReader(data), headers)
         skip_to_index = int(options.get("skip_to_message_idx", None) or 0)
         accept_types = self.to_message_type_list(options.get("allowed_message_types"))
         reject_types = self.to_message_type_list(options.get("disallowed_message_types"))
+        allow_corrections = bool(options.get("allow_corrections", False))
         skip_unknowns = options.get("skip_unknowns", False)
         yield_skipped = options.get("yield_skipped", False)
         for idx, message in enumerate(parser.split_messages()):
 
             if skip_to_index > idx:
                 if yield_skipped:
-                    yield DecodeResult(skipped=True, original=message.original_header() + b'\n' + message.content)
+                    yield DecodeResult(skipped=True, original=b"".join(message.encode()))
                 continue
 
             message_type = bytes(message.content[0:4])
 
             if accept_types and not message_type in accept_types:
                 if yield_skipped:
-                    yield DecodeResult(skipped=True, original=message.original_header() + b'\n' + message.content)
+                    yield DecodeResult(skipped=True, original=b"".join(message.encode()))
                 continue
 
             if reject_types and message_type in reject_types:
                 if yield_skipped:
-                    yield DecodeResult(skipped=True, original=message.original_header() + b'\n' + message.content)
+                    yield DecodeResult(skipped=True, original=b"".join(message.encode()))
                 continue
 
             if skip_unknowns and message.message_type is WISMessageType.UNKNOWN:
                 if yield_skipped:
-                    yield DecodeResult(skipped=True, original=message.original_header() + b'\n' + message.content)
+                    yield DecodeResult(skipped=True, original=b"".join(message.encode()))
+                continue
+
+            if (not allow_corrections) and message.is_correction:
+                yield DecodeResult(exc=CodedError("Corrections not supported", 1001, code_space="GTS"), original=b"".join(message.encode()))
                 continue
 
             if message_type in self._sub_codecs:
                 try:
                     records = self._sub_codecs[message_type].decode_from_bytes(
                         content=message.content,
-                        header=message.original_header().decode('ascii'),
-                        received_date=rdate
+                        received_date=message.received_date
                     )
+                    for record in records:
+                        message.update_parent_record(record)
                     yield DecodeResult(
                         records=records,
-                        original=message.original_header() + b'\n' + message.content,
+                        original=b"".join(message.encode())
                     )
                 except Exception as e:
                     yield DecodeResult(
                         exc=e,
-                        original=message.original_header() + b'\n' + message.content,
+                        original=b"".join(message.encode())
                     )
 
             else:
                 yield DecodeResult(
-                    original=message.original_header() + b'\n' + message.content,
+                    original=b"".join(message.encode()),
                     exc=CodedError("No appropriate decoder found", 1000, code_space="GTS")
                 )

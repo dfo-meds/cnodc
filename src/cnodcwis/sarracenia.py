@@ -17,6 +17,7 @@ Optional:
 - AZURE_QUEUE_TTL: the time for the messages to live (default -1 forever)
 - AZURE_QUEUE_TIMEOUT: the time for the server to wait to create a queue item (default 30 seconds)
 """
+import datetime
 import json
 import logging
 import os
@@ -59,18 +60,30 @@ class SendToAzureQueue(FlowCB):
             worklist.ok = new_ok
 
     def _build_azure_message(self, sarra_message: dict) -> str:
+        current_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
         file_path = (pathlib.Path(sarra_message.get("new_dir", "")) / sarra_message.get("new_file", "")).absolute()
+        identity: dict | None = sarra_message.get("identity", None)
+        lmd = sarra_message.get("mtime", None)
+        if not lmd:
+            lmd = sarra_message.get("pubTime", None)
+        if not lmd:
+            lmd = current_time
         azure_message = {
             "path": str(file_path).replace(self._azure_root, self._azure_base),
             "workflow": self._workflow,
             "filename": file_path.name,
-            "last-modified-date": sarra_message.get("mtime", None),
+            "last-modified-date": lmd,
+            "sarra-received": current_time,
             "sarra-pub-time": sarra_message.get("pubTime", None),
             "sarra-topic": sarra_message.get("topic", None),
-            "sarra-source": sarra_message.get("source", None),
-            "sarra-content-type": sarra_message.get("contentType", None),
-            "sarra-identity": sarra_message.get("identity", None),
-            "sarra-gts": sarra_message.get("gts", None),
+            "sarra-gts-ttaaii": sarra_message.get("gts", {}).get("ttaaii", None),
+            "sarra-gts-cccc": sarra_message.get("gts", {}).get("cccc", None),
+            "sarra-gts-yygggg": sarra_message.get("gts", {}).get("yygggg", None),
+            "sarra-gts-bbb": sarra_message.get("gts", {}).get("bbb", None),
+            "sarra-message-id": sarra_message.get("id", None),
+            "sarra-data-id": sarra_message.get("data_id", None),
+            "sarra-dataset-id": sarra_message.get("metadata_id", None),
+            "sarra-producer": sarra_message.get("producer", None),
             "source": "sarracenia",
         }
         return json.dumps({x: y for x, y in azure_message.items() if y is not None}, separators=(',', ':'))
