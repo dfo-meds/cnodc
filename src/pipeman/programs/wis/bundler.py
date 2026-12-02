@@ -41,18 +41,24 @@ class WISMessageBundleWorker(ScheduledTask):
                         with open(temp_unbundle, "rb") as handle:
                             parser = WISMessageParser(ByteSequenceReader(self._halt_flag.read_all(handle)), {})
                             messages = [x for x in parser.split_messages()]
+                        content = []
+                        next_size = 0
                         for message in messages:
                             header = message.gts_header
                             if header is None:
                                 continue
-                            temp.write(header.encode("ascii"))
-                            temp.write(b"\n")
-                            current_size += len(header) + 1
-                            temp.write(message.content)
-                            temp.write(b"\n\n")
-                            current_size += len(message.content) + 2
-                        copied.append(unbundled)
-                        if current_size >= max_size:
+                            content.append(header.encode("ascii"))
+                            content.append(b"\n")
+                            next_size += len(header) + 1
+                            content.append(message.content)
+                            content.append(b"\n\n")
+                            next_size += len(message.content) + 2
+                        if current_size == 0 or ((current_size + next_size) < max_size):
+                            copied.append(unbundled)
+                            for b in content:
+                                temp.write(b)
+                            current_size += next_size
+                        else:
                             break
                         self.breakpoint()
                 file_handle = dir_handle.child(f"gts-{AwareDateTime.utcnow().strftime('%Y%m%d_%H%M%S')}.{suffix}")
