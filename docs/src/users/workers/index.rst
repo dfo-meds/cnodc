@@ -6,13 +6,14 @@ Workers
    :caption: Contents:
 
    azure_intake
-   decoder
    file_downloader
    file_scan
    merger
    wis_prepass
    wis_dedupe
    wis_bundler
+   decoder
+   qc_worker
    dmd_push
    queue
    task
