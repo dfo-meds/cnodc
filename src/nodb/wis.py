@@ -1,8 +1,10 @@
 import datetime
 import typing as t
+from typing import Awaitable
 
 import nodb.base as s
 from gcapp.queries import Equals, Like, SqlCondition, And, BitAnd
+from medsutil.awaretime import AwareDateTime
 from nodb import interface
 
 
@@ -16,6 +18,8 @@ class WISIncomingMessage(s.NODBBaseObject):
     bundled: int = s.IntColumn(default=0)
     source_file_uuid: str = s.UUIDColumn()
     message_type: str = s.StringColumn()
+    times_seen: int = s.IntColumn(default=0)
+    last_seen: AwareDateTime = s.DateTimeColumn()
 
     @classmethod
     def find_by_uuid(

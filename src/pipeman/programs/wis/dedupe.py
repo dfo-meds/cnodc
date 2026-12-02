@@ -1,6 +1,7 @@
 import hashlib
 import pathlib
 
+from medsutil.awaretime import AwareDateTime
 from medsutil.byteseq import ByteSequenceReader
 from medsutil.exceptions import CodedError
 from medsutil.wis import WISMessageParser, WISMessage
@@ -32,8 +33,15 @@ class WISMessageDeduplicationWorker(FileWorkflowWorker):
             if x.startswith("wis-")
         })
         content_hash = hashlib.sha256(message.content, usedforsecurity=False).hexdigest()
-        if not self.is_duplicate(message, content_hash):
+        dupe_message = self.is_duplicate(message, content_hash)
+        if not dupe_message:
             self._create_source_file(payload, message, content_hash)
+        else:
+            dupe_message.times_seen += 1
+            dupe_message.last_seen = AwareDateTime.utcnow()
+            self.db.update_object(dupe_message)
+            self.db.commit()
+
 
     def get_header_and_content(self, file: pathlib.Path, headers: dict[str, str]) -> WISMessage:
         with open(file, "rb") as h:
@@ -53,7 +61,7 @@ class WISMessageDeduplicationWorker(FileWorkflowWorker):
             return first
 
 
-    def is_duplicate(self, message: WISMessage, content_hash: str) -> bool:
+    def is_duplicate(self, message: WISMessage, content_hash: str) -> WISIncomingMessage | None:
         comparables = [
             x for x in WISIncomingMessage.find_by_hash(self.db, content_hash)
         ]
@@ -63,8 +71,8 @@ class WISMessageDeduplicationWorker(FileWorkflowWorker):
                 handle.download(local)
                 _, other_content = self.get_header_and_content(local, {})
                 if other_content == message.content:
-                    return True
-        return False
+                    return comparable
+        return None
 
     def _create_source_file(self, payload: FilePayload, message: WISMessage, content_hash: str):
         source_file = NODBRecordManager.ensure_source_file(
@@ -85,6 +93,8 @@ class WISMessageDeduplicationWorker(FileWorkflowWorker):
             bundled=0,
             source_file_uuid=source_file.source_uuid,
             message_type=message.message_long_type,
+            times_seen=1,
+            last_seen=AwareDateTime.utcnow(),
         )
         self.db.insert_object(wis)
         next_payload = self.source_payload_from_nodb(source_file)
