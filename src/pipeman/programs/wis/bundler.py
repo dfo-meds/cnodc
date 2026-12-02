@@ -17,11 +17,11 @@ class WISMessageBundleWorker(ScheduledTask):
         )
         self.set_defaults({
             "output_directory": None,
-            "maximum_write_size": 1024 * 1024 * 100,
+            "maximum_file_size": 1024 * 1024 * 100,
         })
 
     def execute(self):
-        max_size = self.get_config("maximum_write_size", coerce=int, default=1024 * 1024 * 100)
+        max_size = self.get_config("maximum_file_size", coerce=int, default=1024 * 1024 * 100)
         self.send_bundle("bufr", "BUFR", max_size)
         self.send_bundle("ascii", "TAC-%", max_size)
 
