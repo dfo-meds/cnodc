@@ -25,13 +25,17 @@ class WISSeparationWorker(FileWorkflowWorker):
 
     def process_payload(self, payload: FilePayload) -> QueueItemResult | None:
         file = self.download_to_temp_file()
-        should_continue_original = self.split_into_messages(file)
+        should_continue_original = self.split_into_messages(file, {
+            x[4:]: y
+            for x, y in payload.metadata.items()
+            if x.startswith("wis-")
+        })
         if not should_continue_original:
             self.prevent_default_progression()
 
-    def split_into_messages(self, file: pathlib.Path) -> bool:
+    def split_into_messages(self, file: pathlib.Path, headers: dict[str, str]) -> bool:
         with open(file, "rb") as h:
-            parser = WISMessageParser(ByteSequenceReader(self._halt_flag.read_all(h)))
+            parser = WISMessageParser(ByteSequenceReader(self._halt_flag.read_all(h)), headers)
             first_message = None
             second_message = None
             iterator = iter(parser.split_messages())
