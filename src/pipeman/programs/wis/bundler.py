@@ -66,6 +66,7 @@ class WISMessageBundleWorker(ScheduledTask):
                 if dir_handle.supports_feature(FeatureFlag.FAST_MOVE):
                     temp_handle = dir_handle.child(".temp-gts")
                     temp_handle.upload(temp_file, allow_overwrite=True)
+                    db.check_connectivity()
                     temp_handle.rename(file_handle)
                 else:
                     file_handle.upload(temp_file)
