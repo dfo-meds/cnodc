@@ -60,7 +60,8 @@ class WISMessageBundleWorker(ScheduledTask):
                             current_size += next_size
                         else:
                             break
-                        self.breakpoint()
+                if not copied:
+                    return
                 file_handle = dir_handle.child(f"gts-{AwareDateTime.utcnow().strftime('%Y%m%d_%H%M%S')}.{suffix}")
                 if dir_handle.supports_feature(FeatureFlag.FAST_MOVE):
                     temp_handle = dir_handle.child(".temp-gts")
