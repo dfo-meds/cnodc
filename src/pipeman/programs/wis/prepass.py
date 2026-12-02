@@ -19,7 +19,7 @@ class WISPrepassWorker(FileWorkflowWorker):
             **kwargs
         )
         self.set_defaults({
-            "queue_name": "wis_prepass"
+            "queue_name": "wis_prepass",
             "next_queue": "workflow_continue",
             "upload_directory": None,
         })
