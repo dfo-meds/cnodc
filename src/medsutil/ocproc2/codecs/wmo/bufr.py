@@ -465,7 +465,7 @@ class _Bufr4Encoder:
         for record in self._records:
             data_mode = record.metadata.best("CNODCDataMode", default="??", coerce=str)
             obs_id = record.metadata.best("CNODCObservationID", default="", coerce=str)
-            data.append(f"{data_mode},{obs_id}".encode("utf-8"))
+            data.append(f"{data_mode}\t{obs_id}".encode("utf-8"))
         return [
             0,  # let pybufrkit handle the length
             0,  # reserved byte
@@ -746,16 +746,17 @@ class _Bufr4Decoder:
             yield self._convert_subset_to_record(n, common_metadata, mode_and_ids)
 
     def _load_cnodc_section2(self) -> list[dict[str, str]]:
-        if self.message.is_section2_presents:
-            content: bytes = self.message.sections[2].local_bits
+        if self.message.sections[1].is_section2_presents.value:
+            print(self.message.sections[2])
+            content: bytes = self.message.sections[2].local_bits.value
             if content.startswith(b"CNODC1\x1D"):
                 return self._build_cnodc1_list(content[7:])
         return []
 
     def _build_cnodc1_list(self, content: bytes) -> list[dict[str, str]]:
         data = []
-        for part in content.split(b"\x1E"):
-            pieces = part.split(b"\x1F", maxsplit=1)
+        for part in content.split(b"\n"):
+            pieces = part.split(b"\t", maxsplit=1)
             data.append({
                 "CNODCDataMode": pieces[0].decode("ascii") if pieces[0] in (b"RT", b"DM") else None,
                 "CNODCObservationID": pieces[1].decode("utf-8") if len(pieces) > 1 else None,

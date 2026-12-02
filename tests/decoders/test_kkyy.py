@@ -13,19 +13,21 @@ class TestFM64X(BaseTestCase):
             x
             for x in decoder.load(
                 ascii_content,
-                received_date=AwareDateTime(2026, 7, 10, 10, 28, 0, tzinfo="Etc/UTC"),
+                received=AwareDateTime(2026, 7, 10, 10, 28, 0, tzinfo="Etc/UTC"),
             )
         ]
         self.assertEqual(1, len(records))
         record = records[0]
         self.assertIsInstance(record, ParentRecord)
-        self.assert_element_equals(record.metadata, "GTSHeader", "SSVX06 LFVW 092258")
-        self.assert_element_equals(
-            record.metadata, "GTSHeaderFullDate", "2026-07-09T22:58:00+00:00"
-        )
-        self.assert_element_equals(record.metadata, "CNODCDataMode", "RT")
-        self.assert_element_equals(record.metadata, "CNODCIsBroadcast", 1)
-        self.assert_element_equals(record.metadata, "WMOAsciiCodeForm", "KKYY")
+        self.assert_elements_equal(record.metadata, {
+            "CNODCDataMode": "RT",
+            "CNODCIsBroadcast": 1,
+            "GTSDesignator": "SSVX06",
+            "GTSCentre": "LFVW",
+            "GTSHeaderTime": "092258",
+            "WISTime": "2026-07-09T22:58:00+00:00",
+            "WMOAsciiCodeForm": "KKYY",
+        })
         self.assert_element_equals(
             record.coordinates,
             "Time",

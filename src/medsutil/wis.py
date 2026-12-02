@@ -1,3 +1,4 @@
+import datetime
 import enum
 import hashlib
 import typing as t
@@ -25,6 +26,9 @@ class WISMessage:
         self.message_type = message_type
         self.content = content
         self.metadata = {x: y for x, y in metadata.items() if y is not None}
+        for k, v in self.metadata.items():
+            if isinstance(v, datetime.date):
+                self.metadata[k] = v.isoformat()
 
     @property
     def message_long_type(self) -> str:
@@ -43,7 +47,7 @@ class WISMessage:
 
     @property
     def gts1_processing_centre(self) -> str | None:
-        return self.metadata.get("gts1_processing_centre", None)
+        return self.metadata.get("gts1_processing_center", None)
 
     @property
     def gts1_reporting_time(self) -> str | None:
@@ -77,9 +81,9 @@ class WISMessage:
     def received_date(self) -> AwareDateTime:
         dt = self.metadata.get("received_date", None)
         if dt:
-            return AwareDateTime.fromisoformat(dt)
+            return AwareDateTime.fromisoformat(dt).replace(microsecond=0)
         else:
-            return AwareDateTime.utcnow()
+            return AwareDateTime.utcnow().replace(microsecond=0)
 
     @property
     def is_correction(self) -> bool:
@@ -132,6 +136,8 @@ class WISMessage:
 
     def update_parent_record(self, record: ParentRecord):
         record.metadata["CNODCIsBroadcast"] = True
+        if "CNODCDataMode" not in record.metadata:
+            record.metadata["CNODCDataMode"] = "RT"
         if self.gts1_designator:
             record.metadata["GTSDesignator"] = self.gts1_designator
         if self.gts1_processing_centre:

@@ -70,6 +70,7 @@ class GtsCodec(BaseCodec):
         skip_to_index = int(options.get("skip_to_message_idx", None) or 0)
         accept_types = self.to_message_type_list(options.get("allowed_message_types"))
         reject_types = self.to_message_type_list(options.get("disallowed_message_types"))
+        yield_no_decoder = options.get("yield_no_decoder", False)
         allow_corrections = bool(options.get("allow_corrections", False))
         skip_unknowns = options.get("skip_unknowns", False)
         yield_skipped = options.get("yield_skipped", False)
@@ -120,7 +121,8 @@ class GtsCodec(BaseCodec):
                     )
 
             else:
-                yield DecodeResult(
-                    original=b"".join(message.encode()),
-                    exc=CodedError("No appropriate decoder found", 1000, code_space="GTS")
-                )
+                if yield_no_decoder:
+                    yield DecodeResult(
+                        original=b"".join(message.encode()),
+                        exc=CodedError("No appropriate decoder found", 1000, code_space="GTS")
+                    )

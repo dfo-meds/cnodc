@@ -14,17 +14,16 @@ class DummySubcodec(AsciiDecoder):
 
     def decode_message(
         self,
-        header: str,
         ascii_message: str,
         received_date: AwareDateTime | None = None,
     ):
         self.messages += 1
-        yield ParentRecord()
+        return [ParentRecord()]
 
 
 class TestGtsCodec(ut.TestCase):
     def test_dummy_decode_with_garbage(self):
-        data = b"\x04 BAD HEADER\n\x04IOSC01 RJTD 170700\nAAAA message=\nIOSC01 RJTD 170100 AAA\n\nAAAA message2="
+        data = b"\x04 BAD HEADER\n\x04IOSC01 RJTD 170700\nAAAA message=\nIOSC01 RJTD 170100\n\nAAAA message2="
         codec = GtsCodec()
         codec._sub_codecs[b"AAAA"] = DummySubcodec()
         records = [x for x in codec.decode_messages([data])]

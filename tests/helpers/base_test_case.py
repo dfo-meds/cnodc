@@ -331,6 +331,10 @@ class BaseTestCase(ut.TestCase):
         ):
             yield x
 
+    def assert_elements_equal(self, em: ElementMap, name_value: dict[str, t.Any], **kwargs):
+        for name, value in name_value.items():
+            self.assert_element_equals(em, name, value, **kwargs)
+
     def assert_element_equals(self, em: ElementMap, name: str, value, **kwargs):
         if value is not None:
             self.assertIn(name, em, msg=f"{name} is not present")

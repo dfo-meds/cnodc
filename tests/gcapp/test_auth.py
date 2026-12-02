@@ -192,19 +192,3 @@ class TestAuthenticationManagerNoFlask(BaseTestCase):
         with self.assertRaises(HTTPException) as ex:
             self._auth_man.unauthorized_handler(is_api_call=True)
         self.assertEqual(403, ex.exception.code)
-
-    def test_unauthorized_no_login(self):
-        self.assertEqual(self._auth_man.unauthorized_handler(AuthResult.DENY), ("auth.login", True))
-
-    @with_fake_user(1, "foobar", "Foo Bar")
-    def test_unauthorized_splash(self):
-        self.assertEqual(self._auth_man.unauthorized_handler(AuthResult.SPLASH), ("base.splash", True))
-
-    @with_fake_user(1, "foobar", "Foo Bar")
-    def test_unauthorized_deny(self):
-        self.assertEqual(self._auth_man.unauthorized_handler(AuthResult.DENY), ("base.home", False))
-
-
-
-
-

@@ -28,7 +28,7 @@ class LazyLoadDict[KeyType, UnloadedType, LoadedType]:
         try:
             return self._load(item)
         except KeyError:
-            raise KeyError(f"'{item}'")
+            raise KeyError(f"{item}")
 
     def __setitem__(self, item: KeyType, value: LoadedType):
         self._dict[item] = value
