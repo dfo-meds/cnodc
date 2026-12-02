@@ -46,7 +46,7 @@ from nodb.interface import (
     QueueStatus,
     ScannedFileStatus,
     SupportsPostgres,
-    wrap_nodb_exceptions,
+    wrap_nodb_exceptions, WIS_MESSAGE_LIFETIME,
 )
 from nodb.queue import NODBQueueItem
 from pipeman.exceptions import CNODCError
@@ -895,6 +895,7 @@ class PostgresController:
         completed_lifetime_seconds: int = COMPLETED_QUEUE_ITEM_LIFETIME,
         error_lifetime_seconds: int = ERRORED_QUEUE_ITEM_LIFETIME,
         process_expiry_seconds: int = PROCESS_EXPIRY_TIME,
+        wis_message_expiry_seconds: int = WIS_MESSAGE_LIFETIME
     ):
         with self.cursor() as cur:
             cur.execute(
@@ -906,6 +907,8 @@ class PostgresController:
                     process_expiry_seconds,
                 ],
             )
+            cur.commit()
+            cur.execute("DELETE FROM wis_incoming_message WHERE last_seen < (CURRENT_TIMESTAMP(0) - (? * INTERVAL '1 second'));", (wis_message_expiry_seconds,))
             cur.commit()
 
     @staticmethod
