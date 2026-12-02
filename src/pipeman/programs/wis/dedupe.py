@@ -20,6 +20,10 @@ class WISMessageDeduplicationWorker(FileWorkflowWorker):
             process_version="1.0",
             **kwargs
         )
+        self.set_defaults({
+            "queue_name": "wis_intake",
+            "next_queue": "workflow_continue",
+        })
 
     def process_payload(self, payload: FilePayload) -> QueueItemResult | None:
         file = self.download_to_temp_file()
