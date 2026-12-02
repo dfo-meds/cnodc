@@ -1,6 +1,8 @@
 from medsutil.awaretime import AwareDateTime
+from medsutil.byteseq import ByteSequenceReader
 from medsutil.exceptions import CodedError
 from medsutil.storage.interface import FeatureFlag
+from medsutil.wis import WISMessageParser
 from nodb.wis import WISIncomingMessage
 from pipeman.processing.scheduled_task import ScheduledTask
 
@@ -32,21 +34,27 @@ class WISMessageBundleWorker(ScheduledTask):
             copied: list[WISIncomingMessage] = []
             with self.nodb as db:
                 with open(temp_file, "wb") as temp:
-                    for idx, unbundled in enumerate(WISIncomingMessage.find_unbundled(db, message_type_filter)):
+                    for idx, unbundled in enumerate(WISIncomingMessage.find_unbundled(db, message_type=message_type_filter, supported_versions=1)):
                         temp_unbundle = self.temp_dir() / f"unbundled_{idx}.{suffix}"
                         with self.get_handle(unbundled.path, True) as handle:
                             handle.download(temp_unbundle)
                         with open(temp_unbundle, "rb") as handle:
-                            while chunk := handle.read(1024 * 1024):
-                                current_size += len(chunk)
-                                temp.write(chunk)
-                                self.breakpoint()
-                        temp.write(b"\n\n")
-                        current_size += 2
+                            parser = WISMessageParser(ByteSequenceReader(self._halt_flag.read_all(handle)), {})
+                            messages = [x for x in parser.split_messages()]
+                        for message in messages:
+                            header = message.gts_header
+                            if header is None:
+                                continue
+                            temp.write(header.encode("ascii"))
+                            temp.write(b"\n")
+                            current_size += len(header) + 1
+                            temp.write(message.content)
+                            temp.write(b"\n\n")
+                            current_size += len(message.content) + 2
                         copied.append(unbundled)
                         if current_size >= max_size:
                             break
-                self.breakpoint()
+                        self.breakpoint()
                 file_handle = dir_handle.child(f"gts-{AwareDateTime.utcnow().strftime('%Y%m%d_%H%M%S')}.{suffix}")
                 if dir_handle.supports_feature(FeatureFlag.FAST_MOVE):
                     temp_handle = dir_handle.child(".temp-gts")
@@ -56,5 +64,5 @@ class WISMessageBundleWorker(ScheduledTask):
                     file_handle.upload(temp_file)
                 for copied_message in copied:
                     copied_message.bundled = 1
-                    db.upsert(copied_message)
+                    db.update_object(copied_message)
                 db.commit()
