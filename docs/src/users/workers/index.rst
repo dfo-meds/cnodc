@@ -14,6 +14,7 @@ Workers
    wis_bundler
    decoder
    qc_worker
+   qc_forward
    dmd_push
    queue
    task
