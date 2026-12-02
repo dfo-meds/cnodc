@@ -25,7 +25,7 @@ from gcapp.queries import (
     IsNull,
     Like,
     Or,
-    SqlCondition,
+    SqlCondition, BitAnd,
 )
 from medsutil import json
 from medsutil.awaretime import AwareDateTime
@@ -1377,6 +1377,17 @@ class PostgresController:
             else:
                 yield pgs.SQL("ILIKE")
             yield pgs.Literal(condition.pattern)
+            if condition.or_null:
+                yield pgs.SQL("OR")
+                yield pgs.Identifier(condition.column_name)
+                yield pgs.SQL("IS NULL")
+                yield pgs.SQL(")")
+        elif isinstance(condition, BitAnd):
+            if condition.or_null:
+                yield pgs.SQL("(")
+            yield pgs.Identifier(condition.column_name)
+            yield pgs.SQL("&&")
+            yield pgs.Literal(condition.bit_input)
             if condition.or_null:
                 yield pgs.SQL("OR")
                 yield pgs.Identifier(condition.column_name)

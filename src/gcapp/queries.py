@@ -202,3 +202,17 @@ class Like(SqlCondition):
         self.pattern = pattern
         self.or_null = or_null
         self.case_sensitive = case_sensitive
+
+
+class BitAnd(SqlCondition):
+    """ Bitwise AND operator"""
+
+    def __init__(self, column_name: str, bit_input: int, or_null: bool = False):
+        """
+        :param column_name: The column name to check
+        :param bit_input: The binary value to AND against
+        :param or_null: Whether to allow NULL matches as well.
+        """
+        self.column_name = column_name
+        self.bit_input = bit_input
+        self.or_null = or_null
