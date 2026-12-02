@@ -15,11 +15,11 @@ import pathlib
 import tempfile
 import typing as t
 import uuid
-from urllib.parse import quote
 
 import zrlog
 from autoinject import injector
 
+from medsutil import sanitize
 from medsutil.awaretime import AwareDateTime
 from medsutil.exceptions import ex_pretty
 from medsutil.halts import HaltFlag, gzip_with_halt
@@ -41,37 +41,6 @@ from pipeman.processing.payloads import (
 
 if t.TYPE_CHECKING:
     from nodb import interface
-
-VALID_METADATA_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_:;.,\\/\"'?!(){}[]@<>=-+*#$&`|~^"
-
-VALID_FILENAME_CHARACTERS = (
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-."
-)
-
-RESERVED_FILENAMES = (
-    "CON",
-    "PRN",
-    "AUX",
-    "NUL",
-    "COM1",
-    "COM2",
-    "COM3",
-    "COM4",
-    "COM5",
-    "COM6",
-    "COM7",
-    "COM8",
-    "COM9",
-    "LPT1",
-    "LPT2",
-    "LPT3",
-    "LPT4",
-    "LPT5",
-    "LPT6",
-    "LPT7",
-    "LPT8",
-    "LPT9",
-)
 
 
 class WorkflowController:
@@ -404,7 +373,7 @@ class WorkflowController:
     @staticmethod
     def _sanitize_storage_metadata(s: t.Any) -> str:
         """Sanitize data for storage."""
-        return quote(str(s), safe=VALID_METADATA_CHARACTERS)
+        return sanitize.coerce.as_storage_metadata(s)
 
     @staticmethod
     def _substitute_headers(
@@ -424,14 +393,10 @@ class WorkflowController:
     @staticmethod
     def _sanitize_filename(filename: str) -> str | None:
         """Sanitize a filename for storage on all systems."""
-        filename = "".join([x for x in filename if x in VALID_FILENAME_CHARACTERS])
-        filename = filename.rstrip(".")
-        if filename == "" or len(filename) > 255:
+        try:
+            return sanitize.coerce.as_filename(filename)
+        except sanitize.CoercionError:
             return None
-        check = filename if "." not in filename else filename[: filename.find(".")]
-        if check in RESERVED_FILENAMES:
-            return None
-        return filename
 
     def _handle_file_upload(
         self,

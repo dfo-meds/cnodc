@@ -5,11 +5,14 @@ import datetime
 import enum
 import math
 import typing as t
+from urllib.parse import quote
+
 import unicodedata
 from decimal import Decimal
 
 from medsutil import json
 from medsutil.awaretime import AwareDateTime
+from medsutil.exceptions import CodedError
 from medsutil.math import is_science_number
 
 if t.TYPE_CHECKING:
@@ -20,11 +23,52 @@ if t.TYPE_CHECKING:
     import medsutil.types as ct
 
 
+class CoercionError(CodedError):
+    CODE_SPACE = "COERCION"
+
+
 UNICODE_SPACES = "\t\u00a0\u180e\u2002\u2000\u2003\u2004\u2005\u2006\u2008\u2007\u2009\u200a\u200b\u202f\u205f\u3000\ufeff"
 """ All space characters in Unicode """
 
 UNICODE_DASHES = "\u058a\u05be\u1806\u2010\u2011\u2012\u2013\u2014\u2015\u2e3a\u2e3b\ufe58\ufe63\uff0d"
 """ All dash characters in Unicode. """
+
+
+VALID_METADATA_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_:;.,\\/\"'?!(){}[]@<>=-+*#$&`|~^"
+""" These characters are allowed in metadata """
+
+VALID_FILENAME_CHARACTERS = (
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-."
+)
+""" These characters are allowed in filenames """
+
+MAX_FILENAME_LENGTH = 255
+
+RESERVED_FILENAMES = (
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    "COM1",
+    "COM2",
+    "COM3",
+    "COM4",
+    "COM5",
+    "COM6",
+    "COM7",
+    "COM8",
+    "COM9",
+    "LPT1",
+    "LPT2",
+    "LPT3",
+    "LPT4",
+    "LPT5",
+    "LPT6",
+    "LPT7",
+    "LPT8",
+    "LPT9",
+)
+""" These filenames are NOT allowed """
 
 
 def clean_wmo_id(wmo_id: str) -> str | None:
@@ -95,6 +139,28 @@ def unnumpy(numpy_val):
 
 
 class DataCoercer:
+
+    @staticmethod
+    def as_filename(name: str, truncate_too_long: bool = False) -> str:
+        name = "".join(x for x in name if x in VALID_FILENAME_CHARACTERS)
+        name = name.rstrip(".")
+        if name == "":
+            raise CoercionError("Filename was empty or contained all invalid characters", 1000)
+        if len(name) > MAX_FILENAME_LENGTH:
+            if truncate_too_long:
+                name = name[:MAX_FILENAME_LENGTH]
+            else:
+                raise CoercionError("Filename was too long", 1001)
+        check_name = name if "." not in name else name[:name.find(".")]
+        if check_name in RESERVED_FILENAMES:
+            raise CoercionError("Filename was in the list of reserved filenames", 1002)
+
+        return name
+
+    @staticmethod
+    def as_storage_metadata(value: t.Any) -> str:
+        return quote(str(value), safe=VALID_METADATA_CHARACTERS)
+
     @staticmethod
     def as_float(f: ct.AcceptAsFloat) -> float:
         """Converts to a float."""
