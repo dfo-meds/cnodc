@@ -10,7 +10,9 @@ Workers
    file_downloader
    file_scan
    merger
+   wis_prepass
    dmd_push
    queue
    task
    base
+
