@@ -106,13 +106,14 @@ class WISMessage:
     @property
     def message_id(self) -> str | None:
         if self.is_wis2_compatible:
-            return self.wis2_data_identifier
+            return self.metadata.get("wis2_message_id", None)
         if self.is_gts_compatible:
             return self.gts_header
         return None
 
     @property
     def gts_header(self) -> str | None:
+        # TODO: should we build the YYGGgg group if its missing? It may not be included in the WIS 2.0 headers.
         if self.is_gts_compatible:
             header = f"{self.gts1_designator} {self.gts1_processing_centre} {self.gts1_reporting_time}"
             if self.gts1_optional_group:
@@ -300,7 +301,8 @@ class WISMessageParser:
             "received_date": t.cast(str | None, self._headers.get("received", None)),
             "wis2_data_identifier": t.cast(str | None, self._headers.get("data-id", None)),
             "wis2_dataset_identifier": t.cast(str | None, self._headers.get("dataset-id", None)),
-            "wis2_producer": t.cast(str | None, self._headers.get("producer", None))
+            "wis2_producer": t.cast(str | None, self._headers.get("producer", None)),
+            "wis2_message_id": t.cast(str | None, self._headers.get("message-id", None)),
         }
         if header:
             pieces = header.split(" ")
