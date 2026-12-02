@@ -889,6 +889,12 @@ class PostgresController:
             return None
 
     @wrap_nodb_exceptions
+    def check_connectivity(self) -> bool:
+        with self.cursor() as cur:
+            cur.execute("SELECT 1")
+        return True
+
+    @wrap_nodb_exceptions
     def run_maintenance(
         self,
         lock_expiry_seconds: int = LOCK_EXPIRY_TIME,
