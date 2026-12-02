@@ -9,6 +9,7 @@ Users
    storage
    workflow
    decoding
+   wis/index
    ocproc2/index
    submissions/index
    desktop/index
