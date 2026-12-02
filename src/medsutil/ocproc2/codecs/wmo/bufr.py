@@ -465,11 +465,11 @@ class _Bufr4Encoder:
         for record in self._records:
             data_mode = record.metadata.best("CNODCDataMode", default="??", coerce=str)
             obs_id = record.metadata.best("CNODCObservationID", default="", coerce=str)
-            data.append(f"{data_mode}\x1F{obs_id}".encode("utf-8"))
+            data.append(f"{data_mode},{obs_id}".encode("utf-8"))
         return [
             0,  # let pybufrkit handle the length
             0,  # reserved byte
-            bytes(b"CNODC1\x1D" + b"\x1E".join(data))
+            bytes(b"CNODC1\n" + b"\n".join(data))
         ]
 
     def _build_section_three(
