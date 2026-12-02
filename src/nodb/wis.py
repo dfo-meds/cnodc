@@ -2,13 +2,13 @@ import datetime
 import typing as t
 
 import nodb.base as s
-from gcapp.queries import Equals, Like, SqlCondition, And
+from gcapp.queries import Equals, Like, SqlCondition, And, BitAnd
 from nodb import interface
 
 
 class WISIncomingMessage(s.NODBBaseObject):
     message_uuid: str = s.UUIDColumn()
-    wis_version: str = s.StringColumn()
+    wis_versions: int = s.IntColumn(default=0)
     message_id: str = s.StringColumn()
     path: str = s.StringColumn()
     hash: str = s.StringColumn()
@@ -45,8 +45,11 @@ class WISIncomingMessage(s.NODBBaseObject):
     def find_unbundled(cls,
                        db: interface.NODBInstance,
                        message_type: str,
+                       supported_versions: int | None = None,
                        **kwargs) -> t.Iterable[WISIncomingMessage]:
         conditions: list[SqlCondition] = [Equals("bundled", 0)]
+        if supported_versions:
+            conditions.append(BitAnd("wis_versions", supported_versions))
         if "%" in message_type:
             conditions.append(Like("message_type", message_type))
         else:

@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS wis_incoming_message (
 
     message_uuid    UUID            NOT NULL    PRIMARY KEY     DEFAULT gen_random_uuid(),
 
-    wis_version     VARCHAR(64)     NOT NULL,
+    wis_versions    INTEGER         NOT NULL,
     message_id      VARCHAR(1024)   NOT NULL,
     path            TEXT            NOT NULL,
     hash            VARCHAR(1024)   NOT NULL,
