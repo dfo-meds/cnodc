@@ -11,6 +11,8 @@ Workers
    file_scan
    merger
    wis_prepass
+   wis_dedupe
+   wis_bundler
    dmd_push
    queue
    task

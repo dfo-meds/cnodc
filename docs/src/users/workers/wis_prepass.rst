@@ -19,7 +19,7 @@ This ensures the incoming files are in a consistent format and have all the meta
 Configuration
 -------------
 
-.. confval:: NODBDecodeLoadWorker#upload_directory
+.. confval:: WISPrepassWorker#upload_directory
    :type: str
 
    A string recognized by ``../storage`` where to save the files.
