@@ -1,7 +1,9 @@
 import hashlib
 import pathlib
 
-from medsutil.awaretime import AwareDateTime
+from medsutil.byteseq import ByteSequenceReader
+from medsutil.exceptions import CodedError
+from medsutil.wis import WISMessageParser, WISMessage
 from nodb.wis import WISIncomingMessage
 from pipeman.processing.payload_worker import FileWorkflowWorker
 from pipeman.processing.payloads import FilePayload
@@ -24,23 +26,34 @@ class WISMessageDeduplicationWorker(FileWorkflowWorker):
         self.prevent_default_progression()
 
     def check_for_duplicates(self, file: pathlib.Path, payload: FilePayload):
-        header, content = self.get_header_and_content(file)
-        content_hash = hashlib.sha256(content, usedforsecurity=False).hexdigest()
-        if not self.is_duplicate(header, content, content_hash):
-            self._create_source_file(payload, header, content_hash, content[:4])
+        message = self.get_header_and_content(file, {
+            x[4:]: y
+            for x, y in payload.metadata.items()
+            if x.startswith("wis-")
+        })
+        content_hash = hashlib.sha256(message.content, usedforsecurity=False).hexdigest()
+        if not self.is_duplicate(message, content_hash):
+            self._create_source_file(payload, message, content_hash)
 
-    def get_header_and_content(self, file: pathlib.Path) -> tuple[str, bytes]:
+    def get_header_and_content(self, file: pathlib.Path, headers: dict[str, str]) -> WISMessage:
         with open(file, "rb") as h:
-            content = h.read()
-            pos = content.find(b"\n")
-            header = ""
-            if pos != -1:
-                header = content[:pos].decode("ascii", "replace")
-                # Same stripping as the WISMessageParser does for consistency
-                content = content[pos + 1:].strip(b" \r\n\t\x03\x04\x00")
-            return header, content
+            parser = WISMessageParser(ByteSequenceReader(self._halt_flag.read_all(h)), headers)
+            message_iter = iter(parser.split_messages())
+            first = None
+            second = None
+            try:
+                first = next(message_iter)
+                second = next(message_iter)
+            except StopIteration:
+                pass
+            if second is not None:
+                raise CodedError("Messages must be separated first", 1000, code_space="WIS-DEDUPE")
+            if first is None:
+                raise CodedError("No WIS messages present", 1001, code_space="WIS-DEDUPE")
+            return first
 
-    def is_duplicate(self, header: str, content: bytes, content_hash: str) -> bool:
+
+    def is_duplicate(self, message: WISMessage, content_hash: str) -> bool:
         comparables = [
             x for x in WISIncomingMessage.find_by_hash(self.db, content_hash)
         ]
@@ -48,24 +61,12 @@ class WISMessageDeduplicationWorker(FileWorkflowWorker):
             with self.get_handle(comparable.path, True) as handle:
                 local = self.temp_dir() / f"temp.{idx}"
                 handle.download(local)
-                _, other_content = self.get_header_and_content(local)
-                if other_content == content:
+                _, other_content = self.get_header_and_content(local, {})
+                if other_content == message.content:
                     return True
         return False
 
-    @staticmethod
-    def get_message_type(content_type: bytes) -> str:
-        if content_type == b"BUFR":
-            return "BUFR"
-        elif content_type == b"GRIB":
-            return "GRIB"
-        elif content_type[0] == content_type[1] and content_type[2] == content_type[3]:
-            return f"TAC-{content_type.decode('ascii')}"
-        else:
-            return "UNKNOWN"
-
-    def _create_source_file(self, payload: FilePayload, header: str, content_hash: str, content_type: bytes):
-        message_date = payload.last_modified_date or AwareDateTime.utcnow().strftime("%Y-%m-%d")
+    def _create_source_file(self, payload: FilePayload, message: WISMessage, content_hash: str):
         source_file = NODBRecordManager.ensure_source_file(
             self.db,
             payload.file_path,
@@ -73,17 +74,17 @@ class WISMessageDeduplicationWorker(FileWorkflowWorker):
             payload.get_metadata("source-name", ""),
             payload.get_metadata("program-name", ""),
             payload.get_metadata("source-file-identifier", ""),
-            payload.last_modified_date,
+            message.received_date,
         )
         wis = WISIncomingMessage(
-            wis_version="1.0",
-            message_id=header,
+            wis_versions=message.supported_versions,
+            message_id=message.message_id,
             path=payload.file_path,
             hash=content_hash,
-            received_date=message_date,
+            received_date=message.received_date,
             bundled=0,
             source_file_uuid=source_file.source_uuid,
-            message_type=self.get_message_type(content_type),
+            message_type=message.message_long_type,
         )
         self.db.insert_object(wis)
         next_payload = self.source_payload_from_nodb(source_file)
