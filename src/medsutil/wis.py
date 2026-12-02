@@ -1,9 +1,10 @@
 import enum
+import hashlib
 import typing as t
 
 from medsutil.awaretime import AwareDateTime
 from medsutil.byteseq import ByteSequenceReader
-from medsutil import json
+from medsutil import json, sanitize
 from medsutil.ocproc2 import ParentRecord
 from medsutil.vlq import vlq_encode
 
@@ -24,6 +25,17 @@ class WISMessage:
         self.message_type = message_type
         self.content = content
         self.metadata = {x: y for x, y in metadata.items() if y is not None}
+
+    @property
+    def message_long_type(self) -> str:
+        if self.message_type is WISMessageType.BUFR:
+            return "BUFR"
+        elif self.message_type is WISMessageType.GRIB:
+            return "GRIB"
+        elif self.message_type is WISMessageType.TAC:
+            return f"TAC-{self.content[0:4].decode("ascii")}"
+        else:
+            return "??"
 
     @property
     def gts1_designator(self) -> str | None:
@@ -73,6 +85,49 @@ class WISMessage:
     def is_correction(self) -> bool:
         code = self.gts1_optional_group
         return bool(code and code[0] in ("C", "A", "P"))
+
+    @property
+    def is_wis2_compatible(self) -> bool:
+        return bool(self.wis2_topic and self.wis2_data_identifier)
+
+    @property
+    def is_gts_compatible(self) -> bool:
+        return bool(self.gts1_designator and self.gts1_processing_centre and self.gts1_reporting_time)
+
+    @property
+    def supported_versions(self) -> int:
+        versions = 0
+        if self.is_wis2_compatible:
+            versions += 2
+        if self.is_gts_compatible:
+            versions += 1
+        return versions
+
+    @property
+    def message_id(self) -> str | None:
+        if self.is_wis2_compatible:
+            return self.wis2_data_identifier
+        if self.is_gts_compatible:
+            return self.gts_header
+        return None
+
+    @property
+    def gts_header(self) -> str | None:
+        if self.is_gts_compatible:
+            header = f"{self.gts1_designator} {self.gts1_processing_centre} {self.gts1_reporting_time}"
+            if self.gts1_optional_group:
+                header += " " + str(self.gts1_optional_group)
+            return header
+        return None
+
+    def file_name(self) -> str:
+        file_name = self.message_id
+        try:
+            if file_name is not None:
+                return sanitize.coerce.as_filename(file_name)
+        except sanitize.CoercionError:
+            pass
+        return hashlib.sha256(self.content, usedforsecurity=False).hexdigest()
 
     def update_parent_record(self, record: ParentRecord):
         record.metadata["CNODCIsBroadcast"] = True
