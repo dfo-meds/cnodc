@@ -8,3 +8,5 @@ WMO Information System
 
    incoming
    wisjson
+   cnodc_bufr
+

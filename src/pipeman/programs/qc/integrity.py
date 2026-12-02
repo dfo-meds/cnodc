@@ -67,6 +67,7 @@ class NODBIntegrityChecker(DeepDiveChecker):
                 ctx.check_review_already_complete(
                     RequiredQuality.QC_INCOMPLETE | RequiredQuality.HAS_VALUE
                 )
+
                 self.element_valid_range_check(
                     ref.element,
                     info.min_value,
