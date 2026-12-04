@@ -29,6 +29,22 @@ class TestClickApp(BaseTestCase):
         global CALLS
         self.assertEqual(1, CALLS)
 
+    def test_update_commands(self):
+        app = ClickApp()
+        app.update_commands({"test": test})
+        self.assertIn("test", app.list_commands(None))
+        self.assertIs(app.get_command(None, "test"), test)
+        with self.assertRaises(SystemExit) as ex:
+            app(("test",))
+        self.assertEqual(0, ex.exception.code)
+        global CALLS
+        self.assertEqual(1, CALLS)
+
+    def test_get_command_no_exist(self):
+        app = ClickApp()
+        self.assertIsNone(app.get_command(None, "foobar"))
+
+
 class TestClickSystem(BaseTestCase):
 
     def test_register_command(self):
