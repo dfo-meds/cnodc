@@ -44,11 +44,14 @@ def init_overrides(
         for cls_name, cls_def in overrides.items():
             cls_def = overrides[cls_name]
             if isinstance(cls_def, dict):
-                args = cls_def.get("args", [])
+                # Need to make sure we don't modify the original
+                cls_def = {x: y for x, y in cls_def.items()}
+                target = cls_def.pop("class_name")
+                args = cls_def.pop("args", [])
                 if "weight" not in cls_def:
                     cls_def["weight"] = sys.maxsize
                 injector.override(
-                    cls_name, *args, **{x: cls_def[x] for x in cls_def if x != "args"}
+                    cls_name, target, *args, **cls_def
                 )
             else:
                 injector.override(cls_name, cls_def)
