@@ -71,23 +71,26 @@ class BaseDString(abc.ABC):
     """
 
     TRANSFORMS: t.ClassVar[tuple[str, ...]] = (
+        # no args
         "upper",
         "lower",
         "capitalize",
         "casefold",
-        "center",
         "expandtabs",
-        "join",
         "lstrip",
+        "rstrip",
+        "strip",
+        "swapcase",
+        "title",
+
+        # with args
+        "center",
+        "join",
         "ljust",
         "removeprefix",
         "removesuffix",
         "replace",
         "rjust",
-        "rstrip",
-        "strip",
-        "swapcase",
-        "title",
         "translate",
     )
 
@@ -222,7 +225,7 @@ class FormattableString(BaseDString, abc.ABC):
                     kwargs = (transform[2] or {}) if len(transform) > 2 else {}
                     x = getattr(x, transform[0])(*args, **kwargs)
             return x
-        except KeyError as ex:
+        except (IndexError, KeyError, AttributeError) as ex:
             ex.add_note("string: " + str(x))
             for idx, x in enumerate(self.format_args):
                 ex.add_note(f"arg [{idx}]: {x}")
