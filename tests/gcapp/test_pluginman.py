@@ -47,3 +47,13 @@ class TestPluginManager(BaseTestCase):
         self.assertNotIn("tests.gcapp.test_plugin.module_a", x.loaded_plugins)
         from tests.gcapp.test_plugin.module_a import LOADED
         self.assertIs(False, LOADED)
+
+    def test_load_bad_plugin(self):
+        x = PluginManager()
+        s = System()
+        with self.assertRaises(ValueError) as ex:
+            x._load_plugin("tests.gcapp.test_plugin2.module_a", s)
+        notes = ex.exception.__notes__
+        self.assertEqual(1, len(notes))
+        self.assertTrue("module_a" in notes[0])
+
