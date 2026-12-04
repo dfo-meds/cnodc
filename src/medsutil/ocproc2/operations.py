@@ -39,7 +39,7 @@ class OCProc2Action(dd.DataDictObject):
 
     @property
     def name(self) -> str:
-        return self.ACTION_NAME
+        return getattr(self, "ACTION_NAME", "")
 
     @property
     def ref_object(self) -> str:

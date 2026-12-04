@@ -13,9 +13,7 @@ from medsutil.ocproc2.elements import (
     AbstractElement,
     AnyElementExport,
     ElementMap,
-    ExportQCInfo,
     MetadataDict,
-    QCInfoMap,
     SingleElement,
 )
 from medsutil.ocproc2.history import (
@@ -456,7 +454,6 @@ class RecordSet:
 
     def __init__(self):
         self._metadata: ElementMap | None = None
-        self._qc_info: QCInfoMap | None = None
         self._records: RecordList | None = None
 
     @property
@@ -464,12 +461,6 @@ class RecordSet:
         if self._records is None:
             self._records = RecordList()
         return t.cast(RecordList, self._records)
-
-    @property
-    def qc_info(self) -> QCInfoMap | None:
-        if self._qc_info is None:
-            self._qc_info = QCInfoMap()
-        return t.cast(QCInfoMap, self._qc_info)
 
     @property
     def metadata(self):
@@ -489,8 +480,6 @@ class RecordSet:
         }
         if self._metadata is not None:
             base["_metadata"] = self._metadata.to_mapping()
-        if self._qc_info is not None:
-            base["_qc_info"] = self._qc_info.to_mapping()
         return base
 
     def from_mapping(self, map_: RecordSetExport):
@@ -500,12 +489,6 @@ class RecordSet:
                 md = map_["_metadata"]
                 if md:
                     self.metadata.from_mapping(md)
-            except KeyError:
-                ...
-            try:
-                qc = map_["_qc_info"]
-                if qc:
-                    self.qc_info.from_mapping(qc)
             except KeyError:
                 ...
         except TypeError:
@@ -634,7 +617,6 @@ class BaseExport(t.TypedDict):
     _coordinates: t.NotRequired[dict[str, AnyElementExport]]
     _parameters: t.NotRequired[dict[str, AnyElementExport]]
     _subrecords: t.NotRequired[dict[str, dict[str, RecordSetExport]]]
-    _qc_info: t.NotRequired[dict[str, ExportQCInfo]]
 
 
 class ParentExport(BaseExport):
@@ -645,4 +627,3 @@ class ParentExport(BaseExport):
 class RecordSetExport(t.TypedDict):
     _records: list[BaseExport]
     _metadata: t.NotRequired[MetadataDict]
-    _qc_info: t.NotRequired[dict[str, ExportQCInfo]]

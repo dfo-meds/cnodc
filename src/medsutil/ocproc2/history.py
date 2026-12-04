@@ -189,10 +189,10 @@ class QCMessage:
         self.ref_value = ref_value
         self.review_name = review_name
 
-    def __str__(self):
+    def __str__(self):  # pragma: no coverage
         return f"{self.record_path}: {self.code}"
 
-    def __repr__(self):
+    def __repr__(self):  # pragma: no coverage
         return f"<QC:{self.record_path}:{self.code}:[{self.ref_value}]>"
 
     def update_hash(self, h):
@@ -267,10 +267,10 @@ class QCTestRunInfo:
         self.proposed_actions = proposed_actions or []
         self.applied_actions = applied_actions or []
 
-    def __str__(self):
+    def __str__(self):  # pragma: no coverage
         return f"{self.test_protocol} {self.test_name} {self.test_version} [{';'.join(self.test_tags)}]: {self.result}"
 
-    def __repr__(self):
+    def __repr__(self):  # pragma: no coverage
         return f"<QCTest {self.test_protocol} {self.test_name} {self.test_version} [{';'.join(self.test_tags)}]: {self.result}>"
 
     class Export(t.TypedDict, total=False):

@@ -364,6 +364,7 @@ class OCProc2Ontology:
 
     def coordinates(self, recordset_type: str) -> set | None:
         if recordset_type in self._recordset_types:
+            # todo, this is wrong type
             return self._recordset_types[recordset_type].coordinates or None
         return None
 

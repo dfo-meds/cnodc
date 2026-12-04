@@ -152,6 +152,7 @@ class CoordinateTracker:
     @property
     def time(self) -> AwareDateTime | None:
         if self._time_offset is not None and self._time is not None:
+            # TODO: this is not the right type
             return self._time_offset.add_to(self._time)
         return self._time
 

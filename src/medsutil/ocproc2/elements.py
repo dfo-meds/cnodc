@@ -71,19 +71,9 @@ type AnyElementExport = (
 )
 type MetadataDict = dict[str, AnyElementExport]
 
-
-class ExportQCInfo(t.TypedDict):
-    sys_flag: int | None
-    user_flag: int | None
-    ignore_test: bool
-    note: str | None
-    ref_value: t.Any
-
-
 class ExportWithMetadata(t.TypedDict):
     _value: ocut.SupportedStorage
     _metadata: t.NotRequired[MetadataDict]
-    _qc_info: t.NotRequired[dict[str, ExportQCInfo]]
 
 
 class ExportComplexValue(t.TypedDict):
@@ -93,64 +83,16 @@ class ExportComplexValue(t.TypedDict):
 class ExportMultipleWithMetadata(t.TypedDict):
     _values: list[AnyElementExport]
     _metadata: t.NotRequired[MetadataDict]
-    _qc_info: t.NotRequired[dict[str, ExportQCInfo]]
 
 
 def _to_int(x) -> int:
     return int(float(x))
 
 
-class QCInfo:
-    def __init__(
-        self,
-        system_recommended_flag: int | None = None,
-        user_provided_flag: int | None = None,
-        ignore_test: bool = False,
-        ref_value: t.Any = None,
-        note: str | None = None,
-    ):
-        self.system_recommended_flag = system_recommended_flag
-        self.user_provided_flag = user_provided_flag
-        self.ignore_test: bool = ignore_test
-        self.ref_value: t.Any = ref_value
-        self.note: str | None = note
-
-    def to_mapping(self) -> ExportQCInfo:
-        return {
-            "sys_flag": self.system_recommended_flag,
-            "user_flag": self.user_provided_flag,
-            "ignore_test": self.ignore_test,
-            "ref_value": self.ref_value,
-            "note": self.note,
-        }
-
-    @classmethod
-    def build_from_mapping(cls, map_: dict) -> QCInfo:
-        return QCInfo(
-            system_recommended_flag=map_.get("sys_flag", None),
-            user_provided_flag=map_.get("user_flag", None),
-            ignore_test=map_.get("ignore_test", False),
-            ref_value=map_.get("ref_value", None),
-            note=map_.get("note", None),
-        )
-
-
-class QCInfoMap(LazyLoadDict[str, dict[str, ct.SupportsExtendedJson], QCInfo]):
-    def __init__(self):
-        super().__init__()
-
-    def _load_item(self, value: dict[str, ct.SupportsExtendedJson]) -> QCInfo:
-        return QCInfo.build_from_mapping(value)
-
-    def _unload_item(self, value: QCInfo) -> dict[str, ct.SupportsExtendedJson]:
-        return value.to_mapping()
-
-
 class AbstractElement[X]:
     """Base class for Value and MultiValue."""
 
     _metadata: ElementMap | None = None
-    _qc_info: QCInfoMap | None = None
 
     def __repr__(self) -> str:  # pragma: no coverage
         s = f"{self.__class__.__name__}({self!s})"
@@ -159,12 +101,6 @@ class AbstractElement[X]:
             s += ";".join(f"{x}={self._metadata[x]!r}" for x in self._metadata)
             s += ")"
         return s
-
-    @property
-    def qc_info(self) -> QCInfoMap:
-        if self._qc_info is None:
-            self._qc_info = QCInfoMap()
-        return t.cast(QCInfoMap, self._qc_info)
 
     @property
     def value(self) -> X:
@@ -393,6 +329,7 @@ class AbstractElement[X]:
         return AwareDateTime.utcfromisoformat(t.cast(str, self.ideal().value))
 
     def to_time(self) -> datetime.time:
+        # TODO: this isn't correct return type.
         return AwareDateTime.utcfromisoformat(t.cast(str, self.ideal().value))
 
     def to_string(self) -> str:
