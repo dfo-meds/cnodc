@@ -90,7 +90,7 @@ class CSPRegistry:
 
     @injector.construct
     def __init__(self):
-        self._csp_policies = {x.value: [] for x in PolicyArea}
+        self._csp_policies = {x.value: set() for x in PolicyArea}
         self._log = zrlog.get_logger("gcflask.csp")
         self._enabled = self.cfg.as_bool(("gcflask", "csp", "enabled"), default=False)
         self._report_enabled = self.cfg.as_bool(
@@ -112,7 +112,7 @@ class CSPRegistry:
             policy_area.value if isinstance(policy_area, PolicyArea) else policy_area
         )
         if pa in self._csp_policies:
-            del self._csp_policies[pa]
+            self._csp_policies.clear()
 
     def add_csp_policy(self, policy_area: PolicyArea | str, directive: str):
         """Adds a new content security policy under the given area
@@ -123,48 +123,58 @@ class CSPRegistry:
         pa: str = (
             policy_area.value if isinstance(policy_area, PolicyArea) else policy_area
         )
-        if pa not in self._csp_policies:
-            self._csp_policies[pa] = []
-        if directive not in self._csp_policies[pa]:
-            self._csp_policies[pa].append(directive)
 
-    def get_headers(self) -> dict[str, str]:
+        if pa not in self._csp_policies:
+            raise ValueError(f"Invalid CSP policy area: [{policy_area}]")
+        if directive not in self._csp_policies[pa]:
+            self._csp_policies[pa].add(directive)
+
+    def get_headers(self, _ordered: bool = False) -> dict[str, str]:
         """Builds HTTP headers to add a response based on CSP and caching policies."""
 
         headers = {}
 
+        csp_directives = []
+        upstream_directives = {}
+
+        keys = self._csp_policies.keys()
+        # this maintains a stable sort for testing purposes
+        if _ordered:
+            keys = sorted(keys)
+
         # Build CSP headers from directives
-        csp_headers = [
-            " ".join((header, *(f"'{x}'" for x in directives)))
-            for header, directives in self._csp_policies.items()
-            if directives
-        ]
+        for key in keys:
+            directives = self._csp_policies[key]
+            if not directives:
+                continue
+            components = " ".join(f"'{x}'" for x in (sorted(directives) if _ordered else directives))
+            csp_directives.append(f"{key} {components}")
+            if self._upstream_enabled and key != "default-src":
+                upstream_directives[key] = components
 
         # Upgrade insecure requests
         if self._upgrade_insecure_requests:
-            csp_headers.append("upgrade-insecure-requests")
+            csp_directives.append("upgrade-insecure-requests")
 
         # Report URI
         if self._report_uri:
-            csp_headers.append(f"report-to {self._report_uri}")
+            csp_directives.append(f"report-to {self._report_uri}")
             # this one is deprecated but still recommended
-            csp_headers.append(f"report-uri {self._report_uri}")
+            csp_directives.append(f"report-uri {self._report_uri}")
+
+        if _ordered:
+            csp_directives.sort()
 
         if self._enabled:
-            headers["Content-Security-Policy"] = ";".join(csp_headers)
+            headers["Content-Security-Policy"] = ";".join(csp_directives)
 
         if self._report_enabled:
-            headers["Content-Security-Policy-Report-Only"] = ";".join(csp_headers)
+            headers["Content-Security-Policy-Report-Only"] = ";".join(csp_directives)
 
         # Passes CSP policies to upstream server for reasons I forget (have to look at nginx configuration)
         if self._upstream_enabled:
-            for policy_area, directives in self._csp_policies.items():
-                if policy_area == "default-src" or not directives:
-                    continue
-                # TODO: review if this should have quotes
-                headers[f"X-Upstream-CSP-{policy_area}"] = " ".join(
-                    str(x) for x in directives
-                )
+            for policy_area, up_directives in upstream_directives.items():
+                headers[f"X-Upstream-CSP-{policy_area}"] = up_directives
 
         return headers
 
@@ -173,7 +183,7 @@ class CSPRegistry:
 def csp_nonce(policy_area: str, cspr: CSPRegistry = auto()) -> str:
     """Builds a Content-Security-Policy nonce, registers it, and returns the nonce."""
     nonce = medsutil.secure.generate_csp_nonce()
-    cspr.add_csp_policy(policy_area, f"'nonce-{nonce}'")
+    cspr.add_csp_policy(policy_area, f"nonce-{nonce}")
     return nonce
 
 
