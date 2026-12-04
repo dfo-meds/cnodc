@@ -214,13 +214,13 @@ class DataDictObject:
                 f"Unexpected arguments to parent class [{len(args)}][{','.join(kwargs.keys())}]"
             ) from ex
 
-    def __repr__(self):
+    def __repr__(self): # pragma: no coverage
         s = f"<{self.__class__.__name__} " + "{"
         s += ", ".join(f"{x!r}: {self._data[x]!r}" for x in self._data)
         s += "}>"
         return s
 
-    def __str__(self):
+    def __str__(self): # pragma: no coverage
         s = "{"
         s += ", ".join(f"{x!r}: {self._data[x]!r}" for x in self._data)
         s += "}"

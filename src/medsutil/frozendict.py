@@ -30,13 +30,13 @@ class FrozenDict[X: Hashable, Y: Hashable](
         self.__keys: list[X] = sorted(fd)
         self.__hash: int | None = None
 
-    def __repr__(self) -> str:
+    def __repr__(self) -> str:  # pragma: no coverage
         s = f"<{self.__class__.__name__}" + "{"
         s += ", ".join(f"{x!r}: {self.__values[x]!r}" for x in self.__keys)
         s += "}>"
         return s
 
-    def __str__(self) -> str:
+    def __str__(self) -> str:  # pragma: no coverage
         s = "{"
         s += ", ".join(f"{x!r}: {self.__values[x]!r}" for x in self.__keys)
         s += "}"
