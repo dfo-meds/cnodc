@@ -1,4 +1,4 @@
-from gcapp.queries import QuerySpecification, IsNull, And, Or, Equals, IsNotNull, In, Between, InEnvelope, Like
+from gcapp.queries import QuerySpecification, IsNull, And, Or, Equals, IsNotNull, In, Between, InEnvelope, Like, BitAnd
 from tests.helpers.base_test_case import BaseTestCase
 
 
@@ -78,3 +78,9 @@ class TestSqlConditions(BaseTestCase):
         self.assertEqual("foo%", a.pattern)
         self.assertIs(True, a.or_null)
         self.assertIs(False, a.case_sensitive)
+
+    def test_bit_and(self):
+        a = BitAnd("foo", 5, True)
+        self.assertEqual("foo", a.column_name)
+        self.assertEqual(5, a.bit_input)
+        self.assertIs(True, a.or_null)
