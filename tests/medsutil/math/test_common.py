@@ -83,6 +83,16 @@ class TestCommonMath(BaseTestCase):
 
     @sub_tests(
         [
+            (decimal.Decimal(3), 2, decimal.Decimal("1.58496")),
+            (3.0, 2, 1.58496),
+            (amath.NumberString("3.0"), 2, 1.58496),
+        ]
+    )
+    def test_log_any(self, x, base, expected):
+        self.assertAlmostEqual(common.log(x, base), expected, places=5)
+
+    @sub_tests(
+        [
             (decimal.Decimal("3.4"), decimal.Decimal(3)),
             (3.4, 3.0),
             (amath.NumberString("3.4"), 3.0),
