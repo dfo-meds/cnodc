@@ -251,6 +251,8 @@ class BaseCodec:
                         result.from_exception.__traceback__,
                     ),
                 )
+            elif result.skipped:
+                self.log.info("Skipped message %s", result.message_idx)
             else:
                 self.log.error("Error decoding data from file")
 

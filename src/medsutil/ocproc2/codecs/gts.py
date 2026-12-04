@@ -37,7 +37,7 @@ class GtsCodec(BaseCodec):
         )
         from medsutil.ocproc2.codecs.wmo.bufr import Bufr4Decoder
 
-        super().__init__(*args, log_name="cnodc.codecs.gts", is_decoder=True, **kwargs)
+        super().__init__(*args, log_name="ocproc2.codecs.gts", is_decoder=True, **kwargs)
         self._sub_codecs: dict[bytes, GtsSubDecoder] = {
             b"BUFR": Bufr4Decoder(),
             b"ZZYY": BuoyZZYY(),
