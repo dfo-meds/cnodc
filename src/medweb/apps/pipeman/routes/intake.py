@@ -1,32 +1,25 @@
 import flask
 from autoinject import injector
 
-from gcflask.i18n_url import MultiLanguageBlueprint
-from gcflask.security import api_error_handling, security_check
+from gcflask.i18n_url import AdvancedBlueprint
 from medweb.apps.pipeman.intake import IntakeManager
 
-intake = MultiLanguageBlueprint("intake", __name__)
+intake = AdvancedBlueprint("intake", __name__)
 
 
-@intake.route("/intake", methods=["GET"])
-@security_check("pipeman.submit_files")
-@api_error_handling
+@intake.route_with_security("/intake", permissions="pipeman.submit_files", is_api=True)
 @injector.inject
 def list_available_workflows(im: IntakeManager = None):
     return im.list_workflows()
 
 
-@intake.route("/intake/<workflow_name>", methods=["GET"])
-@security_check("pipeman.submit_files")
-@api_error_handling
+@intake.route_with_security("/intake/<workflow_name>", permissions="pipeman.submit_files", is_api=True)
 @injector.inject
 def workflow_info(workflow_name: str, im: IntakeManager = None):
     return im.workflow_info(workflow_name)
 
 
-@intake.route("/intake/<workflow_name>", methods=["POST"])
-@security_check("pipeman.submit_files")
-@api_error_handling
+@intake.route_with_security("/intake/<workflow_name>", methods=["POST"], permissions="pipeman.submit_files", is_api=True)
 @injector.inject
 def submit_file(workflow_name: str, im: IntakeManager = None):
     return im.submit_file(
@@ -36,9 +29,7 @@ def submit_file(workflow_name: str, im: IntakeManager = None):
     )
 
 
-@intake.route("/intake/<workflow_name>/<request_id>", methods=["POST"])
-@security_check("pipeman.submit_files")
-@api_error_handling
+@intake.route_with_security("/intake/<workflow_name>/<request_id>", methods=["POST"], permissions="pipeman.submit_files", is_api=True)
 @injector.inject
 def submit_followup_file(workflow_name: str, request_id: str, im: IntakeManager = None):
     return im.submit_file(
@@ -49,9 +40,7 @@ def submit_followup_file(workflow_name: str, request_id: str, im: IntakeManager 
     )
 
 
-@intake.route("/intake/<workflow_name>/<request_id>/cancel", methods=["POST"])
-@security_check("pipeman.submit_files")
-@api_error_handling
+@intake.route_with_security("/intake/<workflow_name>/<request_id>/cancel", methods=["POST"], permissions="pipeman.submit_files", is_api=True)
 @injector.inject
 def cancel_upload(workflow_name: str, request_id: str, im: IntakeManager = None):
     return im.cancel_upload(

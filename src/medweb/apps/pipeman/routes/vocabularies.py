@@ -2,15 +2,15 @@ import re
 
 import flask
 
-from gcflask.i18n_url import MultiLanguageBlueprint
+from gcflask.i18n_url import AdvancedBlueprint
 
-vocabularies = MultiLanguageBlueprint(
+vocabularies = AdvancedBlueprint(
     "vocabularies",
     __name__,
 )
 
 
-@vocabularies.route("/vocabulary/<file_name>")
+@vocabularies.route_with_security("/vocabulary/<file_name>", anyone=True)
 def deliver_vocabulary_file(file_name: str):
     if not re.match("^[a-z]+\\.ttl$", file_name):
         return flask.abort(404)

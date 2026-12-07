@@ -9,6 +9,7 @@ import flask_login as fl
 import zirconium as zr
 import zrlog
 from autoinject import auto, injector
+from werkzeug.exceptions import HTTPException
 
 from gcapp.i18n import TranslatableError
 from gcflask.auth import AuthenticationManager, AuthResult
@@ -18,7 +19,7 @@ from gcflask.user import (
     AUTHENTICATED_PRIVILEGE,
     AnyPermission,
     AuthenticatedUser,
-    PermissionType,
+    PermissionType, current_user,
 )
 from gcflask.util import flash, flasht
 from medsutil.exceptions import CodedError, ex_pretty
@@ -232,7 +233,6 @@ class RequirePermission:
         :param anyone: The user can be logged in or not.
         :param allow_auth_header_access: Allow authentication using an Authorization header
         """
-
         if required_permissions is None or isinstance(required_permissions, (str, t.Sequence)):
             perms: list[str | AnyPermission] = []
             if isinstance(required_permissions, str):
@@ -270,13 +270,18 @@ class RequirePermission:
     ) -> t.Callable[P, Q]:
         @functools.wraps(func)
         def _decorated(*args, **kwargs):
-            if allow_auth_header_access and fl.current_user.is_anonymous:
+            if allow_auth_header_access and current_user().is_anonymous:
                 self.auth_man.request_loader(flask.request)
+            unauth: AuthResult | None = None
             try:
-                self.check_access(required_permissions, is_api, require_any=require_any)
+                self.check_access(required_permissions, is_api=is_api, require_any=require_any)
                 return flask.current_app.ensure_sync(func)(*args, **kwargs)
             except Forbidden as ex:
-                return self.auth_man.unauthorized_handler(ex.result, ex.is_api)
+                 unauth = ex.result
+            except HTTPException as ex:
+                if ex.code != 403:
+                    raise
+            return self.auth_man.unauthorized_handler(unauth or AuthResult.DENY, is_api_call=is_api)
 
         return _decorated
 
@@ -325,6 +330,9 @@ def web_error_handling(func: t.Callable) -> t.Callable:
             elif isinstance(ex, CodedError):
                 ex_text = ex.pretty()
                 flash(ex_text, "error")
+            # pass-through HTTPExceptions
+            elif isinstance(ex, HTTPException):
+                raise
             else:
                 ex_text = ex_pretty(ex)
                 flash(ex_text, "error")

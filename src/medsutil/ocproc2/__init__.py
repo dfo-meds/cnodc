@@ -85,7 +85,7 @@ relevant to the processing of the record than the original record itself:
   the test, and more.
 """
 
-from .elements import AbstractElement, ElementMap, MultiElement, QCInfo, SingleElement
+from .elements import AbstractElement, ElementMap, MultiElement, SingleElement
 from .history import HistoryEntry, MessageType, QCMessage, QCResult, QCTestRunInfo
 from .ontology import OCProc2ChildRecordTypeInfo, OCProc2ElementInfo, OCProc2Ontology
 from .operations import AssignPlatform, ChangeQuality, ChangeValue, OCProc2Action

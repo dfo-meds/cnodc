@@ -4,7 +4,7 @@ if t.TYPE_CHECKING:
     from medweb.system import MedWebSystem
 
 
-def boot_medweb(app_type: str) -> MedWebSystem:
+def boot_medweb(app_type: str, default_config: dict | None = None) -> MedWebSystem:
     from gcapp.boot import boot_system
 
     system: MedWebSystem = boot_system(
@@ -17,6 +17,7 @@ def boot_medweb(app_type: str) -> MedWebSystem:
         manual_overrides={
             "nodb.interface.NODB": "nodb.controller.NODBPostgresController",
         },
+        default_config=default_config or {},
     )
     return system
 

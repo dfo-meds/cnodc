@@ -1,16 +1,15 @@
 import flask
 from autoinject import injector
 
-from gcflask.i18n_url import MultiLanguageBlueprint
-from gcflask.security import web_error_handling
+from gcflask.i18n_url import AdvancedBlueprint
 from nodb import NODB
 from nodb.workflow import NODBUploadWorkflow
 
-status = MultiLanguageBlueprint("status", __name__)
+status = AdvancedBlueprint("status", __name__)
 
+# NB: we usually block these, but it would be good to add another layer of security eventually
 
-@status.route("/internal/status", methods=["GET"])
-@web_error_handling
+@status.route_with_security("/internal/status", anyone=True)
 @injector.inject
 def dashboard(nodb: NODB):
     with nodb as db:
@@ -33,10 +32,9 @@ def dashboard(nodb: NODB):
         )
 
 
-@status.route("/internal/status/<workflow_name>", methods=["GET"])
-@web_error_handling
+@status.route_with_security("/internal/status/<workflow_name>", anyone=True)
 @injector.inject
-def status(workflow_name, nodb: NODB):
+def info(workflow_name, nodb: NODB):
     with nodb as db:
         workflow = NODBUploadWorkflow.find_by_name(db, workflow_name)
         if not workflow:

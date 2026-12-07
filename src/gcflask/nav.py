@@ -7,6 +7,7 @@ import flask_login
 import markupsafe
 
 from gcapp.i18n.base import BaseDString
+from gcflask.user import current_user
 
 
 class BaseNav:
@@ -70,7 +71,7 @@ class NavItem(BaseNav):
         if flask.has_request_context():
             if not self.permissions:
                 return True
-            return flask_login.current_user.require_permissions(self.permissions)
+            return current_user().require_all(self.permissions)
         return False
 
     def markup(self) -> str:

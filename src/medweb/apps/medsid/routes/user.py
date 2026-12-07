@@ -16,8 +16,7 @@ from gcflask.forms import (
     StringField,
     SubmitField,
 )
-from gcflask.i18n_url import MultiLanguageBlueprint
-from gcflask.security import api_error_handling, security_check, web_error_handling
+from gcflask.i18n_url import AdvancedBlueprint
 from gcflask.user import current_user
 from gcflask.util import flasht, json_param
 from gcflask.widgets import ActionList
@@ -25,12 +24,10 @@ from medsutil.secure import generate_secure_random_password
 from medweb.apps.medsid.controller import AccessController, AccessManagementError
 from nodb.access import NODBUser
 
-user = MultiLanguageBlueprint("user", __name__, url_prefix="/medsid")
+user = AdvancedBlueprint("user", __name__, url_prefix="/medsid")
 
 
-@user.route("/api/create-access-token", methods=["POST"])
-@security_check(is_api=True, anonymous_only=True)
-@api_error_handling
+@user.route_with_security("/api/create-access-token", methods=["POST"], is_api=True, anonymous_only=True)
 @injector.inject
 def create_access_token(ac: AccessController = auto()):
     token, expiry = ac.create_temporary_access_token(
@@ -52,9 +49,7 @@ def create_access_token(ac: AccessController = auto()):
     )
 
 
-@user.route("/api/renew-access-token", methods=["POST"])
-@security_check(is_api=True, anonymous_only=True)
-@api_error_handling
+@user.route_with_security("/api/renew-access-token", methods=["POST"], is_api=True, anonymous_only=True)
 @injector.inject
 def renew_access_token(ac: AccessController = auto()):
     token, expiry = ac.renew_temporary_access_token(json_param("token"))
@@ -63,9 +58,7 @@ def renew_access_token(ac: AccessController = auto()):
     )
 
 
-@user.route("/api/remove-access-token", methods=["POST"])
-@security_check(is_api=True, anonymous_only=True)
-@api_error_handling
+@user.route_with_security("/api/remove-access-token", methods=["POST"], is_api=True, anonymous_only=True)
 @injector.inject
 def remove_access_token(ac: AccessController = auto()):
     ac.remove_temporary_access_token(json_param("token"))
@@ -76,17 +69,14 @@ def remove_access_token(ac: AccessController = auto()):
     )
 
 
-@user.route("/me")
-@security_check(authenticated_only=True)
+@user.route_with_security("/me", authenticated_only=True)
 @injector.inject
 def me(ac: AccessController = auto()):
     c_user = ac.load_user_by_id(current_user().get_id())
     return flask.render_template("myself.html", user=c_user, title=c_user.display)
 
 
-@user.route("/me/edit", methods=["GET", "POST"])
-@security_check(authenticated_only=True)
-@web_error_handling
+@user.route_with_security("/me/edit", methods=["GET", "POST"], authenticated_only=True)
 @injector.inject
 def edit(ac: AccessController = auto()):
     c_user = ac.load_user_by_id(current_user().get_id())
@@ -115,9 +105,7 @@ def edit(ac: AccessController = auto()):
     return flask.render_template("form.html", form=form)
 
 
-@user.route("/me/change-password", methods=["GET", "POST"])
-@security_check(authenticated_only=True)
-@web_error_handling
+@user.route_with_security("/me/change-password", methods=["GET", "POST"], authenticated_only=True)
 @injector.inject
 def change_password(ac: AccessController = auto()):
     form = ChangePasswordForm()
@@ -138,9 +126,7 @@ def change_password(ac: AccessController = auto()):
     return flask.render_template("form.html", form=form)
 
 
-@user.route("/users")
-@security_check("medsid.user_management.view")
-@web_error_handling
+@user.route_with_security("/users", permissions="medsid.user_management.view")
 def list_users():
     links = []
     if current_user().require_all(["medsid.user_management.edit"]):
@@ -154,16 +140,12 @@ def list_users():
     )
 
 
-@user.route("/ajax/users")
-@security_check("medsid.user_management.view")
-@api_error_handling
+@user.route_with_security("/ajax/users", permissions="medsid.user_management.view", is_api=True)
 def list_users_ajax():
     return _users_table().build_ajax()
 
 
-@user.route("/users/<username>")
-@security_check("medsid.user_management.view")
-@web_error_handling
+@user.route_with_security("/users/<username>", permissions="medsid.user_management.view")
 @injector.inject
 def view_user(username: str, ac: AccessController = auto()):
     c_user = ac.load_user_by_name(username)
@@ -177,9 +159,7 @@ def view_user(username: str, ac: AccessController = auto()):
     )
 
 
-@user.route("/users/create", methods=["GET", "POST"])
-@security_check("medsid.user_management.edit")
-@web_error_handling
+@user.route_with_security("/users/create", methods=["GET", "POST"], permissions="medsid.user_management.edit")
 @injector.inject
 def create_user(ac: AccessController = auto()):
     form = EditUserForm()
@@ -206,9 +186,8 @@ def create_user(ac: AccessController = auto()):
     return flask.render_template("form.html", form=form)
 
 
-@user.route("/users/<username>/edit", methods=["GET", "POST"])
-@security_check("medsid.user_management.edit")
-@web_error_handling
+@user.route_with_security("/users/<username>/edit", methods=["GET", "POST"], permissions="medsid.user_management.edit")
+@injector.inject
 def edit_user(username: str, ac: AccessController = auto()):
     c_user = ac.load_user_by_name(username)
     form = EditUserForm(
@@ -243,9 +222,8 @@ def edit_user(username: str, ac: AccessController = auto()):
     return flask.render_template("form.html", form=form)
 
 
-@user.route("/users/<username>/reset")
-@security_check("medsid.user_management.edit")
-@web_error_handling
+@user.route_with_security("/users/<username>/reset", permissions="medsid.user_management.edit")
+@injector.inject
 def reset_password(username: str, ac: AccessController = auto()):
     form = ConfirmResetForm()
     if form.validate_on_submit():
@@ -263,9 +241,8 @@ def reset_password(username: str, ac: AccessController = auto()):
     return flask.render_template("form.html", form=form)
 
 
-@user.route("/reset-password")
-@security_check(anonymous_only=True)
-@web_error_handling
+@user.route_with_security("/reset-password", anonymous_only=True)
+@injector.inject
 def reset_my_password(ac: AccessController = auto()):
     form = ResetMyPasswordForm()
     if form.validate_on_submit():

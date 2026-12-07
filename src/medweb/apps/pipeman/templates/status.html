@@ -24,7 +24,7 @@
             <td>{{ process["server_name"] if "server_name" in process else "n/a" }}</td>
             <td>{{ process["status"] if "status" in process else "n/a" }}</td>
             <td>{{ process["activity"] if "activity" in process else "n/a" }}</td>
-            <td>{{ process["db_created_date"].strftime("%Y-%m-%d %H:%M:%S) if "db_created_date" in process else "n/a" }}</td>
+            <td>{{ process["db_created_date"].strftime("%Y-%m-%d %H:%M:%S") if "db_created_date" in process else "n/a" }}</td>
             <td>{{ process["db_modified_date"].strftime("%Y-%m-%d %H:%M:%S") if "db_modified_date" in process else "n/a" }}</td>
             <td>
                 {% if "cpu_percent" in process %}
@@ -64,7 +64,7 @@
                     Executions: {{ process["exections"] }}<br/>
                 {% endif %}
                 {% if "next_execution" in process %}
-                    Executions: {{ process["next_execution"].strftime("%Y-%m-%d %H:%M:%S }}<br/>
+                    Executions: {{ process["next_execution"].strftime("%Y-%m-%d %H:%M:%S") }}<br/>
                 {% endif %}
                 {% if "items_processed" in process %}
                     Processed: {{ process["items_processed"] }} (
@@ -90,7 +90,7 @@
                     Fetch Errors: {{ process["fetch_errors"] }}<br/>
                 {% endif %}
                 {% if "temp_free" in process %}
-                    Temp Space: {{ ".3f" % (process["temp_free"] / (1024 * 1024) }}
+                    Temp Space: {{ ".3f" % (process["temp_free"] / (1024 * 1024)) }}
                     {% if "temp_total" in process %}
                     / {{ ".1f" % (process["temp_total"] / (1024 * 1024)) }}
                     {% endif %} MiB
@@ -133,10 +133,11 @@
                 {{items[queue_name][status]}}
                 {% else %}
                 0
-                {% end if %}
+                {% endif %}
             </td>
             {% endfor %}
         </tr>
+        {% endfor %}
     </tbody>
 </table>
 

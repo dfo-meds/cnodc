@@ -682,7 +682,7 @@ NO_MULTIVALUE: list[str] = []
 
 
 json_data = (
-    pathlib.Path(__file__).absolute().parent.parent / "test_data" / "ontology.json"
+    pathlib.Path(__file__).absolute().parent.parent.parent.parent / "test_data" / "ontology.json"
 )
 
 with open(json_data, "r") as h:

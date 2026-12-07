@@ -1,7 +1,7 @@
-def create_app():
+def create_app(default_config: dict | None = None):
     from medweb.boot import boot_medweb
 
-    system = boot_medweb("web")
+    system = boot_medweb("web", default_config=default_config)
 
     import flask
 

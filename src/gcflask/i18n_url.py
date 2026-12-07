@@ -8,7 +8,6 @@ tracks the language as a URL parameter so that py:func:`flask.url_for` will retu
 URL for the current language.
 
 """
-
 import pathlib
 import typing as t
 
@@ -19,6 +18,7 @@ from autoinject import auto, injector
 from werkzeug.routing import Rule
 
 from gcapp.i18n.base import LanguageDetector, TranslationManager
+from gcflask.user import PermissionType
 
 
 @injector.injectable_global
@@ -49,8 +49,8 @@ class PathMapper:
                 yield lang, self._path_map[path][lang]
 
 
-class MultiLanguageBlueprint(flask.Blueprint):
-    """A derivative of Blueprint that handles multilingual path mapping."""
+class AdvancedBlueprint(flask.Blueprint):
+    """A derivative of Blueprint that handles multilingual path mapping and our security features."""
 
     mapper: PathMapper = auto()
 
@@ -76,12 +76,53 @@ class MultiLanguageBlueprint(flask.Blueprint):
             super().route(route, **kwargs)(fn)
 
     def route[**R, S](
-        self, route: str, **kwargs
+            self,
+            route: str,
+            *,
+            is_api: bool = False,
+            methods: t.Sequence[str] | None = None,
+            **kwargs
+    ) -> t.Callable[[t.Callable[R, S]], t.Callable[R, S]]:
+        return self.route_with_security(route, anyone=True, is_api=is_api, methods=methods, **kwargs)
+
+    def route_with_security[**R, S](
+            self,
+            route: str,
+            *,
+            permissions: PermissionType | None = None,
+            authenticated_only: bool = False,
+            anonymous_only: bool = False,
+            anyone: bool = False,
+            check_referrer: bool | None = None,
+            check_https: bool | None = None,
+            require_any: bool = False,
+            allow_auth_header_access: bool = False,
+            is_api: bool = False,
+            methods: t.Sequence[str] | None = None,
+            **kwargs
     ) -> t.Callable[[t.Callable[R, S]], t.Callable[R, S]]:
         """Overrides the decorator for route() by checking for any translated paths as well."""
 
         def wrapper[**P, Q](fn: t.Callable[P, Q]) -> t.Callable[P, Q]:
-            self._register_i18n_route(fn, route, **kwargs)
+            from gcflask.security import api_error_handling, web_error_handling, security_check
+
+            if is_api:
+                fn = api_error_handling(fn)
+            else:
+                fn = web_error_handling(fn)
+
+            fn = security_check(
+                required_permissions=permissions,
+                authenticated_only=authenticated_only,
+                anonymous_only=anonymous_only,
+                anyone=anyone,
+                check_referrer=check_referrer,
+                check_https=check_https,
+                is_api=is_api,
+                require_any=require_any,
+                allow_auth_header_access=allow_auth_header_access,
+            )(fn)
+            self._register_i18n_route(fn, route, methods=methods or ["GET"], **kwargs)
             return fn
 
         return wrapper

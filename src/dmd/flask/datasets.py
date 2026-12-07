@@ -8,14 +8,14 @@ from gcapp.queries import And, Equals, In, Or, SqlCondition
 from gcflask.datatables import DataQuery, DataTable, ObjectProperty
 from gcflask.datatables.table import ActionListColumn
 from gcflask.forms import GCFlaskForm, SubmitField
-from gcflask.i18n_url import MultiLanguageBlueprint
+from gcflask.i18n_url import AdvancedBlueprint
 from gcflask.security import security_check
 from gcflask.user import current_user
 
-datasets = MultiLanguageBlueprint("datasets", __name__)
+datasets = AdvancedBlueprint("datasets", __name__)
 
 
-@datasets.route("/datasets")
+@datasets.route_with_security("/datasets")
 @security_check("datasets.view")
 def list_datasets():
     links = []
@@ -31,27 +31,27 @@ def list_datasets():
     )
 
 
-@datasets.route("/datasets/_ajax", methods=["POST", "GET"])
+@datasets.route_with_security("/datasets/_ajax", methods=["POST", "GET"])
 @security_check("datasets.view", check_referrer=False)
 def list_datasets_ajax():
     return _datasets_table().build_ajax()
 
 
-@datasets.route("/datasets/new", methods=["POST", "GET"])
+@datasets.route_with_security("/datasets/new", methods=["POST", "GET"])
 @security_check("datasets.create")
 def create_dataset(): ...
 
 
-@datasets.route("/datasets/<int:dataset_id>")
+@datasets.route_with_security("/datasets/<int:dataset_id>")
 @security_check("datasets.view")
 def view_dataset(dataset_id: int): ...
 
 
-@datasets.route("/datasets/<int:dataset_id>/<int:revision_no>", methods=["POST", "GET"])
+@datasets.route_with_security("/datasets/<int:dataset_id>/<int:revision_no>", methods=["POST", "GET"])
 def view_revision(dataset_id: int, revision_no: int): ...
 
 
-@datasets.route(
+@datasets.route_with_security(
     "/datasets/<int:dataset_id>/<int:revision_no>/<profile_name>/<format_name>",
     methods=["POST", "GET"],
 )
@@ -63,7 +63,7 @@ def view_formatted_metadata(
     )
 
 
-@datasets.route(
+@datasets.route_with_security(
     "/datasets/<int:dataset_id>/<int:revision_no>/<profile_name>/<format_name>/<environment>",
     methods=["POST", "GET"],
 )
@@ -76,17 +76,17 @@ def view_formatted_metadata_for_env(
 ): ...
 
 
-@datasets.route("/datasets/<int:dataset_id>/edit", methods=["POST", "GET"])
+@datasets.route_with_security("/datasets/<int:dataset_id>/edit", methods=["POST", "GET"])
 @security_check("datasets.edit")
 def edit_dataset(dataset_id: int): ...
 
 
-@datasets.route("/api/datasets/create", methods=["POST"])
+@datasets.route_with_security("/api/datasets/create", methods=["POST"])
 @security_check("datasets.create")
 def create_dataset_api(): ...
 
 
-@datasets.route("/datasets/<int:dataset_id>/copy", methods=["POST", "GET"])
+@datasets.route_with_security("/datasets/<int:dataset_id>/copy", methods=["POST", "GET"])
 @security_check("datasets.create")
 def copy_dataset(dataset_id: int):
     ds = Dataset.find_by_id(dataset_id)
@@ -107,19 +107,19 @@ class ConfirmCopyForm(GCFlaskForm):
     submit = SubmitField()
 
 
-@datasets.route("/datasets/<int:dataset_id>/edit-metadata", methods=["POST", "GET"])
+@datasets.route_with_security("/datasets/<int:dataset_id>/edit-metadata", methods=["POST", "GET"])
 @security_check("datasets.edit")
 def edit_dataset_metadata(dataset_id: int): ...
 
 
-@datasets.route(
+@datasets.route_with_security(
     "/datasets/<int:dataset_id>/edit-metadata/<display_group>", methods=["POST", "GET"]
 )
 @security_check("datasets.edit")
 def edit_dataset_metadata_for_group(dataset_id: int, display_group: str): ...
 
 
-@datasets.route("/datasets/<int:dataset_id>/activate", methods=["POST", "GET"])
+@datasets.route_with_security("/datasets/<int:dataset_id>/activate", methods=["POST", "GET"])
 def activate_dataset(dataset_id: int):
     ds = Dataset.find_by_id(dataset_id)
     if ds is None:
@@ -142,11 +142,11 @@ class ConfirmActivateForm(GCFlaskForm):
     submit = SubmitField()
 
 
-@datasets.route("/datasets/<int:dataset_id>/attach", methods=["POST", "GET"])
+@datasets.route_with_security("/datasets/<int:dataset_id>/attach", methods=["POST", "GET"])
 def add_attachment(dataset_id: int): ...
 
 
-@datasets.route("/datasets/<int:dataset_id>/publish", methods=["POST", "GET"])
+@datasets.route_with_security("/datasets/<int:dataset_id>/publish", methods=["POST", "GET"])
 def publish_dataset(dataset_id: int):
     ds = Dataset.find_by_id(dataset_id)
     if ds is None:
@@ -169,7 +169,7 @@ class ConfirmPublishForm(GCFlaskForm):
     submit = SubmitField()
 
 
-@datasets.route("/datasets/<int:dataset_id>/remove", methods=["POST", "GET"])
+@datasets.route_with_security("/datasets/<int:dataset_id>/remove", methods=["POST", "GET"])
 def remove_dataset(dataset_id: int):
     ds = Dataset.find_by_id(dataset_id)
     if ds is None:
@@ -190,7 +190,7 @@ class ConfirmRemoveForm(GCFlaskForm):
     submit = SubmitField()
 
 
-@datasets.route("/datasets/<int:dataset_id>/restore", methods=["POST", "GET"])
+@datasets.route_with_security("/datasets/<int:dataset_id>/restore", methods=["POST", "GET"])
 def restore_dataset(dataset_id: int):
     ds = Dataset.find_by_id(dataset_id)
     if ds is None:

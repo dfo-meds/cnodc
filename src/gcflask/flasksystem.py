@@ -238,7 +238,7 @@ class FlaskSystemMixin(System):
 
             @injector.inject
             def _run_me(prom_metrics: PromMetrics = auto()):
-                prom_metrics.init_app(self._metrics_type is MetricsType.MULTIPROCESSING)
+                prom_metrics.init_app(self.flask_app, self._metrics_type is MetricsType.MULTIPROCESSING)
 
             _run_me()
 
