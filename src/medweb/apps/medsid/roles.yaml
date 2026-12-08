@@ -1,0 +1,3 @@
+medsid_user_manager:
+  - medsid.user_management.view
+  - medsid.user_management.edit

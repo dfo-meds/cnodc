@@ -469,6 +469,7 @@ class AuthenticationManager:
                 },
             )
         elif not self._interactive_managers:
+            self._log.error("No interactive login managers registered")
             raise flask.abort(404)
         else:
             return self.endpoint_login_for_handler(self._interactive_managers[0])
@@ -481,6 +482,7 @@ class AuthenticationManager:
         if current_user().is_authenticated:
             return self.login_success()
         elif handler_name not in self._interactive_managers:
+            self._log.error("Unrecognized login manager %s", handler_name)
             return flask.abort(404)
         else:
             return self._login_managers[handler_name].login_page()
@@ -569,6 +571,7 @@ class AuthenticationManager:
         if fl.current_user.is_authenticated:
             return self.login_success()
         if handler_name not in self._login_managers:
+            self._log.error("Unrecognized login handler %s", handler_name)
             return flask.abort(404)
         return self._login_managers[handler_name].attempt_login_from_redirect(
             redirect_info

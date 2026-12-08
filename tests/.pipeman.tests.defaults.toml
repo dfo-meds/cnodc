@@ -1,6 +1,13 @@
 [flask]
 SECRET_KEY='12345'
 
+[gcapp.translations]
+paths = [
+    "./translations"
+]
+
+[gcflask.authentication.handlers]
+medsid = "medweb.apps.medsid.auth.LocalMedsIDHandler"
 
 [logging]
 version = 1

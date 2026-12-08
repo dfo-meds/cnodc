@@ -16,6 +16,9 @@ def boot_medweb(app_type: str, default_config: dict | None = None) -> MedWebSyst
         init_hooks=[_init_system],
         manual_overrides={
             "nodb.interface.NODB": "nodb.controller.NODBPostgresController",
+            "gcflask.auth.SessionStore": "medweb.nodb_sessions.NODBSessionStore",
+            "gcapp.i18n.base.TranslationManager": "gcapp.i18n.filetm.TomlTranslationManager",
+            "gcapp.i18n.base.LanguageDetector": "gcflask.langdetect.HttpLanguageDetector",
         },
         default_config=default_config or {},
     )

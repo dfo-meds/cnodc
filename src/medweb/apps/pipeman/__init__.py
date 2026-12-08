@@ -11,6 +11,10 @@ BASE_DIR = pathlib.Path(__file__).resolve().absolute().parent
 
 def init_plugin(s: System):
     from gcflask.flasksystem import FlaskSystemMixin
+    from medweb.system import MedWebSystem
+
+    if isinstance(s, MedWebSystem):
+        s.add_roles(BASE_DIR / "roles.yaml")
 
     if isinstance(s, FlaskSystemMixin):
         s.register_blueprint("medweb.apps.pipeman.routes.vocabularies", "vocabularies")

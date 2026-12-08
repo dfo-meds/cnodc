@@ -1,0 +1,12 @@
+pipeman_operator:
+  - pipeman.handle_queue_items
+  - pipeman.download_files
+  - pipeman.view_file_info
+  - pipeman.view_working_records
+  - pipeman.save_working_records
+  - pipeman.view_observations
+  - pipeman.view_platforms
+  - pipeman.create_platforms
+  - pipeman.update_platforms
+pipeman_submitter:
+  - pipeman.submit_files

@@ -964,6 +964,11 @@ class PostgresController:
             raise
 
     @wrap_nodb_exceptions
+    def clear_permissions(self, role_name: str):
+        with self.cursor() as cur:
+            cur.execute("DELETE from nodb_permissions WHERE role_name = %s", (role_name,))
+
+    @wrap_nodb_exceptions
     def grant_permission(self, role_name: str, permission_name: str):
         """Grant a permission to a role."""
         with self.cursor() as cur:
