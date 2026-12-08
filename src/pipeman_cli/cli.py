@@ -9,10 +9,6 @@ def build_cli():
 
     commands: dict[str, click.Command | click.Group] = {}
 
-    import pipeman_cli.user as users
-
-    commands["user"] = t.cast(click.Group, users.main)
-
     import pipeman_cli.workflow as workflows
 
     commands["workflow"] = t.cast(click.Group, workflows.main)
