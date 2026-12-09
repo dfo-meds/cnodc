@@ -134,11 +134,13 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
             },
         )
         workflow.add_workflow(
-            "test_gtspp",
+            "test_gts_intake",
             str(ego_dir),
             [
+                {"order": 0, "name": "wis_prepass"},
+                {"order": 1, "name": "wis_intake"},
                 {
-                    "order": 0,
+                    "order": 2,
                     "name": "decode_records",
                     "worker_config": {
                         "decoder": {
@@ -147,17 +149,51 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
                     },
                 },
                 {
+                    "order": 3,
+                    "name": "nodb_common_intake",
+                },
+                {
+                    "order": 4,
+                    "name": "nodb_deduplication",
+                },
+                {
+                    "order": 5,
+                    "name": "nodb_finalize",
+                },
+                {
+                    "order": 6,
+                    "name": "nodb_gtspp_start",
+                },
+                {
+                    "order": 7,
+                    "name": "product_trigger",
+                }
+            ],
+        )
+        workflow.add_workflow(
+            "test_gtspp",
+            str(ego_dir),
+            [
+                {
+                    "order": 0,
+                    "name": "gtspp_a"
+                },
+                {
                     "order": 1,
-                    "name": "nodb_preflight_check",
+                    "name": "gtspp_b",
                 },
                 {
                     "order": 2,
-                    "name": "nodb_station_check",
+                    "name": "nodb_deduplication",
                 },
                 {
                     "order": 3,
-                    "name": "gtspp_qca_check",
+                    "name": "nodb_finalize",
                 },
+                {
+                    "order": 4,
+                    "name": "product_trigger",
+                }
             ],
         )
         return workflow.test_file(cls.data_file_path("bufr/315004_2.bufr"), input_dir)
