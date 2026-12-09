@@ -1,12 +1,16 @@
+import pathlib
 import typing as t
 
 from autoinject import injector
 
 from medsutil.awaretime import AwareDateTime
+from medsutil.exceptions import CodedError
 from medsutil.ocproc2 import ParentRecord
 from medsutil.ocproc2.codecs.ocproc import MEDSASCIICodec
-from medsutil.storage import StorageController
+from medsutil.storage import StorageController, FilePath
+from nodb.interface import NODBInstance
 from nodb.products import ProductDefinition
+from pipeman.processing.payloads import FileUploadPayload
 from pipeman.processing.scheduled_task import ScheduledTask
 
 
@@ -21,6 +25,8 @@ class NOAAOutputBuildWorker(ScheduledTask):
         self.set_defaults(
             {
                 "product_name": "gtspp_noaa",
+                "noaa_temp_directory": None,
+                "file_send_queue": "file_sender",
                 "noaa_directory": None,
             }
         )
@@ -32,9 +38,10 @@ class NOAAOutputBuildWorker(ScheduledTask):
         raise ValueError(f"missing product [{self.get_config('product_name')}]")
 
     def execute(self):
-        with self.storage.handle(
-            self.get_config("noaa_directory", None), halt_flag=self._halt_flag
-        ) as handle:
+        noaa_directory = self.get_config("noaa_directory", None)
+        if not noaa_directory:
+            raise CodedError("Invalid noaa_directory", 1000, code_space="NOAA-OUTPUT-GTSPP")
+        with self.get_handle(self.get_config("noaa_temp_directory", None), True) as handle:
             handle.mkdir(parents=True)
             if not (handle.exists() and handle.is_dir()):
                 raise ValueError("Invalid directory handle")
@@ -42,15 +49,9 @@ class NOAAOutputBuildWorker(ScheduledTask):
                 product = self.load_product(db)
                 observations = [x for x in product.observations(db, True, limit=999999)]
                 if observations:
-                    next_file_name = product.get_metadata("next_file_name", None)
-                    if next_file_name is None:
-                        next_file_name = (
-                            f"gtpss_{AwareDateTime.now().strftime('%Y%m%d%H%M')}.meds"
-                        )
-                        product.set_metadata("next_file_name", next_file_name)
-                        db.update_object(product)
-                        db.commit()
-
+                    next_file_name = (
+                        f"gtpss_{AwareDateTime.now().strftime('%Y%m%d%H%M')}.meds"
+                    )
                     def _iterator() -> t.Iterable[ParentRecord]:
                         for prod_obs in observations:
                             obs_data = prod_obs.load_observation_data(db)
@@ -62,18 +63,15 @@ class NOAAOutputBuildWorker(ScheduledTask):
                     temp_file = temp_dir / "noaa_output.meds"
                     codec = MEDSASCIICodec(halt_flag=self._halt_flag)
                     codec.dump(temp_file, _iterator())
-                    real_remote_file = handle / next_file_name
                     self.breakpoint()
+                    temp_file = self.send_via_file_queue(db, temp_file, handle, noaa_directory, next_file_name)
                     try:
-                        real_remote_file.upload(temp_file, allow_overwrite=True)
                         for obs in observations:
                             if obs.modified_values:
                                 db.update_object(obs)
-                        product.set_metadata("next_file_name", None)
-                        db.update_object(product)
                         db.commit()
-                        real_remote_file = None
+                        temp_file = None
                     except Exception:
-                        if real_remote_file is not None:
-                            real_remote_file.remove()
+                        if temp_file and temp_file.exists():
+                            temp_file.remove()
                         raise

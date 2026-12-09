@@ -17,6 +17,7 @@ class WISMessageBundleWorker(ScheduledTask):
             **kwargs
         )
         self.set_defaults({
+            "output_directory_temp": None,
             "output_directory": None,
             "maximum_file_size": 1024 * 1024 * 100,
         })
@@ -27,7 +28,10 @@ class WISMessageBundleWorker(ScheduledTask):
         self.send_bundle("ascii", "TAC-%", max_size)
 
     def send_bundle(self, suffix: str, message_type_filter: str, max_size: int):
-        with self.get_handle(self.get_config("output_directory"), True) as dir_handle:
+        output_dir = self.get_config("output_directory", None)
+        if not output_dir:
+            raise CodedError("Missing output_directory", 1005, code_space="WIS-BUNDLER")
+        with self.get_handle(self.get_config("output_directory_temp"), True) as dir_handle:
             if not(dir_handle.exists() and dir_handle.is_dir()):
                 raise CodedError("Directory does not exist", 1000, code_space="WIS-BUNDLER")
             temp_file = self.temp_dir() / "bundle"
@@ -63,18 +67,16 @@ class WISMessageBundleWorker(ScheduledTask):
                             break
                 if not copied:
                     return
-                file_handle = dir_handle.child(f"gts-{AwareDateTime.utcnow().strftime('%Y%m%d_%H%M%S')}.{suffix}")
-                if dir_handle.supports_feature(FeatureFlag.FAST_MOVE):
-                    temp_handle = dir_handle.child(".temp-gts")
-                    temp_handle.upload(temp_file, allow_overwrite=True)
-                    temp_handle.rename(file_handle)
-                else:
-                    file_handle.upload(temp_file)
+                file_handle = self.send_via_file_queue(
+                    db, temp_file, dir_handle, output_dir,
+                    f"gts-{AwareDateTime.utcnow().strftime('%Y%m%d_%H%M%S')}.{suffix}"
+                )
                 try:
                     for copied_message in copied:
                         copied_message.bundled = 1
                         db.update_object(copied_message)
                     db.commit()
                 except NODBError:
-                    file_handle.remove()
+                    if file_handle.exists():
+                        file_handle.remove()
                     raise

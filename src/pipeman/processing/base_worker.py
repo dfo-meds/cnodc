@@ -13,7 +13,9 @@ from medsutil.halts import HaltFlag, gzip_with_halt, ungzip_with_halt
 from medsutil.savedata import SaveData
 from medsutil.storage import FilePath, StorageController
 from nodb import interface
+from nodb.interface import NODBInstance
 from pipeman.instrumented import InstrumentedObject
+from pipeman.processing.payloads import FileUploadPayload
 
 
 class BaseWorker(CachedObjectMixin, InstrumentedObject):
@@ -340,3 +342,30 @@ class BaseWorker(CachedObjectMixin, InstrumentedObject):
         ungzip_with_halt(
             source_file, destination_file, halt_flag=self._halt_flag
         )  # pragma: no coverage
+
+    def send_via_file_queue(self,
+                            db: NODBInstance,
+                            source_file: pathlib.Path,
+                            temp_dir: FilePath,
+                            final_dir: str,
+                            file_name: str | None = None,
+                            allow_overwrite: bool = False,
+                            remove_after_send: bool = True,
+                            metadata: dict[str, str] | None = None) -> FilePath:
+        fn = source_file.name if file_name is None else file_name
+        temp_file = temp_dir / fn
+        temp_metadata = {"CNODCIsTempTransfer": "1"}
+        if metadata:
+            temp_metadata.update(metadata)
+        temp_file.upload(source_file, metadata=metadata)
+        payload = FileUploadPayload(
+            source=temp_file.path(),
+            destination_directory=final_dir,
+            destination_name=fn,
+            allow_overwrite=allow_overwrite,
+            remove_after_send=remove_after_send,
+            deduplicate_key=final_dir,
+            file_metadata=metadata
+        )
+        payload.enqueue(db, self.get_config("file_send_queue", "file_sender"))
+        return temp_file

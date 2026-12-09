@@ -408,7 +408,7 @@ class WorkingRecordPayload(WorkflowPayload):
 
 
 class NewObservationsPayload(WorkflowPayload):
-    observations: list[tuple[str, str, str]]
+    observations: list[tuple[str, str, str]] = p_list()
 
     def stream_observation_info(
         self,
@@ -422,6 +422,15 @@ class NewObservationsPayload(WorkflowPayload):
         for obs_uuid, obs_date, cr_type in self.observations:
             observation = NODBObservation.find_by_uuid(db, obs_uuid, obs_date, **kwargs)
             yield observation, CreationResultType(cr_type)
+
+
+class FileUploadPayload(Payload):
+
+    source: str = p_str()
+    destination_directory: str = p_str()
+    destination_name: str | None = p_str()
+    allow_overwrite: bool = p_bool(default=False)
+    remove_after_send: bool = p_bool(default=True)
 
 
 class ObservationPayload(WorkflowPayload):
@@ -477,6 +486,7 @@ class NewFilePayload(Payload):
     modified_time: AwareDateTime | None = p_awaretime()
     workflow_name: str = p_str()
     remove_when_complete: bool = p_bool(default=False)
+    file_metadata: dict[str, str] | None = p_dict(value_coerce=str, key_coerce=str)
 
     @property
     def tag(self) -> str | None:

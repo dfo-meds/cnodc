@@ -162,10 +162,6 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
                 },
                 {
                     "order": 6,
-                    "name": "nodb_gtspp_start",
-                },
-                {
-                    "order": 7,
                     "name": "product_trigger",
                 }
             ],
@@ -176,11 +172,11 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
             [
                 {
                     "order": 0,
-                    "name": "gtspp_a"
+                    "name": "gtspp_qca"
                 },
                 {
                     "order": 1,
-                    "name": "gtspp_b",
+                    "name": "gtspp_qcb",
                 },
                 {
                     "order": 2,
