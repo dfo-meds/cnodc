@@ -133,7 +133,7 @@ class MockWorkflow:
     def add_workflow(
         self,
         workflow_name: str,
-        working_dir: str | dict,
+        working_dir: str | dict | None,
         processing_steps: list[str | dict],
         validation: str | None = None,
         additional_dirs: list[str | dict] | None = None,
