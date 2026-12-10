@@ -15,14 +15,32 @@ from nodb.observations import (
     PlatformStatus,
 )
 from pipeman.processing.progressor import WorkflowProgressWorker
+from pipeman.programs.dedupe.dedupe import NODBDuplicateCheck
+from pipeman.programs.dedupe.merger import NODBDuplicateMergeWorker
 from pipeman.programs.file_scan import FileDownloadWorker, FileScanTask
+from pipeman.programs.gtspp.constant import GTSPPConstantTest
 from pipeman.programs.gtspp.coordinate import GTSPPCoordinateCheck
+from pipeman.programs.gtspp.density import GTSPPDensityInversionTest
+from pipeman.programs.gtspp.envelope import GTSPPEnvelopeTest
+from pipeman.programs.gtspp.freezing import GTSPPFreezingPointTest
+from pipeman.programs.gtspp.impossible import GTSPPParameterRangeTest
+from pipeman.programs.gtspp.increasing import GTSPPIncreasingDepthTest
+from pipeman.programs.gtspp.mandatory import GTSPPMandatoryManualReviewTest
+from pipeman.programs.gtspp.noaa import NOAAOutputBuildWorker
 from pipeman.programs.gtspp.speed import GTSPPSpeedCheck
+from pipeman.programs.gtspp.spike_gradient import GTSPPSpikeGradientTest
+from pipeman.programs.gtspp.temperature_inversion import GTSPPTemperatureInversionTest
+from pipeman.programs.gtspp.woa import GTSPPWOASeasonalTest, GTSPPWOAMonthlyTest
+from pipeman.programs.nodb.finalizer import NODBFinalizeWorker
 from pipeman.programs.nodb.loader import NODBDecodeLoadWorker
+from pipeman.programs.platforms.worker import PlatformUpdateTask
+from pipeman.programs.products.sender import FileUploadWorker
+from pipeman.programs.products.workers import ProductTriggerWorker
 from pipeman.programs.qc.integrity import NODBIntegrityChecker
 from pipeman.programs.qc.platform import NODBPlatformCheck
 from pipeman.programs.qc.preflight import NODBPreFlight
 from pipeman.programs.qc.qcworker import NODBQCWorker
+from pipeman.programs.wis.bundler import WISMessageBundleTask
 from tests.helpers.base_test_case import (
     load_ordered_tests,
     ordered_after,
@@ -64,12 +82,19 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
         input_dir.mkdir()
         error_dir = cls.class_temp_dir / "errors"
         error_dir.mkdir()
-        glider_dir = cls.class_temp_dir / "gliders"
-        glider_dir.mkdir()
-        erddap_dir = cls.class_temp_dir / "erddap"
-        erddap_dir.mkdir()
-        ego_dir = cls.class_temp_dir / "ego"
-        ego_dir.mkdir()
+        merge_dir = cls.class_temp_dir / "merged"
+        merge_dir.mkdir()
+        noaa_temp = cls.class_temp_dir / "noaa_temp"
+        noaa_temp.mkdir()
+        noaa_final = cls.class_temp_dir / "noaa"
+        noaa_final.mkdir()
+        bundle_temp = cls.class_temp_dir / "bundle_temp"
+        bundle_temp.mkdir()
+        bundle_final = cls.class_temp_dir / "bundle_final"
+        bundle_final.mkdir()
+        gtspp_incoming = cls.class_temp_dir / "gtspp_incoming"
+        gtspp_incoming.mkdir()
+        workflow.add_worker(WorkflowProgressWorker)
         workflow.add_worker(
             FileScanTask,
             {
@@ -92,7 +117,29 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
                 "error_directory": str(error_dir),
             },
         )
-        workflow.add_worker(WorkflowProgressWorker)
+        workflow.add_worker(
+            PlatformUpdateTask, {
+                "run_on_boot": True,
+                "delay_seconds": 3600,
+            }
+        )
+        workflow.add_worker(NODBFinalizeWorker)
+        workflow.add_worker(FileUploadWorker)
+        workflow.add_worker(ProductTriggerWorker)
+        workflow.add_worker(WISMessageBundleTask, {
+            "output_directory_temp": str(bundle_temp),
+            "output_directory": str(bundle_final),
+            "delay_seconds": 5,
+            "run_on_boot": False
+        })
+        workflow.add_worker(NODBDuplicateMergeWorker, {
+            "merge_directory": str(merge_dir),
+            "review_all": True,
+        })
+        workflow.add_worker(NOAAOutputBuildWorker, {
+            "noaa_temp_directory": str(noaa_temp),
+            "noaa_directory": str(noaa_final),
+        })
         workflow.add_worker(
             NODBQCWorker,
             {
@@ -103,7 +150,7 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
                 "queue_name": "nodb_preflight_check",
                 "review_queue": "nodb_preflight_review",
                 "error_queue": "nodb_preflight_error",
-                "escalation_queue": "nodb_preflight_escalation",
+                "review_test_protcol": "nodb",
             },
         )
         workflow.add_worker(
@@ -112,11 +159,23 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
                 "qc_tests": [
                     dynamic_name(NODBPlatformCheck),  # 1.1
                 ],
-                "queue_name": "nodb_station_check",
-                "review_queue": "nodb_station_review",
-                "error_queue": "nodb_station_error",
-                "escalation_queue": "nodb_station_escalation",
+                "queue_name": "nodb_platform_check",
+                "review_queue": "nodb_platform_review",
+                "error_queue": "nodb_platform_error",
+                "review_test_protcol": "nodb",
             },
+        )
+        workflow.add_worker(
+            NODBQCWorker,
+            {
+                "qc_tests": [
+                    dynamic_name(NODBDuplicateCheck),
+                ],
+                "queue_name": "nodb_duplicate_check",
+                "review_queue": "nodb_duplicate_review",
+                "error_queue": "nodb_duplicate_error",
+                "review_test_protcol": "nodb",
+            }
         )
         workflow.add_worker(
             NODBQCWorker,
@@ -130,12 +189,35 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
                 "queue_name": "gtspp_qca_check",
                 "review_queue": "gtspp_qca_review",
                 "error_queue": "gtspp_qca_error",
-                "escalation_queue": "gtspp_qca_escalation",
+                "review_test_protcol": "gtspp",
             },
+        )
+        workflow.add_worker(
+            NODBQCWorker,
+            {
+                "qc_tests": [
+                    dynamic_name(GTSPPParameterRangeTest), # 2.1, 2.2
+                    dynamic_name(GTSPPIncreasingDepthTest), # 2.3
+                    dynamic_name(GTSPPEnvelopeTest), # 2.4
+                    dynamic_name(GTSPPConstantTest),  # 2.5
+                    dynamic_name(GTSPPFreezingPointTest), # 2.6
+                    dynamic_name(GTSPPSpikeGradientTest), # 2.7, 2.8, 2.9
+                    dynamic_name(GTSPPDensityInversionTest), # 2.10
+                    # 2.11 handled above for bottom test
+                    dynamic_name(GTSPPTemperatureInversionTest), # 2.12
+                    dynamic_name(GTSPPWOASeasonalTest), # 3.1
+                    dynamic_name(GTSPPWOAMonthlyTest), # 3.2
+                    dynamic_name(GTSPPMandatoryManualReviewTest), # 5.1
+                ],
+                "queue_name": "gtspp_qcb_check",
+                "review_queue": "gtspp_qcb_review",
+                "error_queue": "gtspp_qcb_error",
+                "review_test_protocol": "gtspp",
+            }
         )
         workflow.add_workflow(
             "test_gts_intake",
-            str(ego_dir),
+            str(gtspp_incoming),
             [
                 {"order": 0, "name": "wis_prepass"},
                 {"order": 1, "name": "wis_intake"},
@@ -150,11 +232,15 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
                 },
                 {
                     "order": 3,
-                    "name": "nodb_common_intake",
+                    "name": "nodb_preflight_check",
+                },
+                {
+                  "order": 4,
+                    "name": "nodb_platform_check"
                 },
                 {
                     "order": 4,
-                    "name": "nodb_deduplication",
+                    "name": "nodb_duplicate_check",
                 },
                 {
                     "order": 5,
@@ -168,19 +254,19 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
         )
         workflow.add_workflow(
             "test_gtspp",
-            str(ego_dir),
+            None,
             [
                 {
                     "order": 0,
-                    "name": "gtspp_qca"
+                    "name": "gtspp_qca_check"
                 },
                 {
                     "order": 1,
-                    "name": "gtspp_qcb",
+                    "name": "gtspp_qcb_check",
                 },
                 {
                     "order": 2,
-                    "name": "nodb_deduplication",
+                    "name": "nodb_duplicate_check",
                 },
                 {
                     "order": 3,
