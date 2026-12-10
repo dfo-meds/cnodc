@@ -4,7 +4,7 @@ from pipeman.programs.woa.climatology_check import (
 )
 
 
-class GTSPPWOASeasonalCheck(WorldOceanAtlasClimatologyCheck):
+class GTSPPWOASeasonalTest(WorldOceanAtlasClimatologyCheck):
     def __init__(self):
         super().__init__(
             test_protocol="gtspp",
@@ -16,7 +16,7 @@ class GTSPPWOASeasonalCheck(WorldOceanAtlasClimatologyCheck):
         )
 
 
-class GTSPPWOAMonthlyCheck(WorldOceanAtlasClimatologyCheck):
+class GTSPPWOAMonthlyTest(WorldOceanAtlasClimatologyCheck):
     def __init__(self):
         super().__init__(
             test_protocol="gtspp",
