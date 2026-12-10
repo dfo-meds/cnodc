@@ -1,14 +1,13 @@
 from medsutil.awaretime import AwareDateTime
 from medsutil.byteseq import ByteSequenceReader
 from medsutil.exceptions import CodedError
-from medsutil.storage.interface import FeatureFlag
 from medsutil.wis import WISMessageParser
 from nodb.interface import NODBError
 from nodb.wis import WISIncomingMessage
 from pipeman.processing.scheduled_task import ScheduledTask
 
 
-class WISMessageBundleWorker(ScheduledTask):
+class WISMessageBundleTask(ScheduledTask):
 
     def __init__(self, **kwargs):
         super().__init__(
