@@ -112,7 +112,7 @@ class ScheduledTask(BaseWorker):
             now = AwareDateTime.now(self._timezone)
             self.save_data["last_end"] = now.isoformat()
             self.save_data.save_file()
-            self._update_next_execution_time()
+            self._update_next_execution_time(now)
         return now
 
     def execute(self):
@@ -129,14 +129,14 @@ class ScheduledTask(BaseWorker):
             time_diff = (self._next_execution - now).total_seconds()
             return 0.05 if time_diff < 0.25 else time_diff - 0.25
 
-    def _update_next_execution_time(self):
+    def _update_next_execution_time(self, now: AwareDateTime | None = None):
         """Decide on the next scheduled execution time."""
 
         mode = self.get_config("schedule_mode", "from_completion")
 
         # Handle run on boot
-        if self._next_execution is None and self.get_config("run_on_boot", False):
-            self._next_execution = AwareDateTime.now(self._timezone)
+        if (self._next_execution is None and self.get_config("run_on_boot", False)) or mode == "always":
+            self._next_execution = now or AwareDateTime.now(self._timezone)
             if mode in ("cron", "cron_from_completion", "cron_from_start"):
                 # check that the cron expression compiles on boot if we aren't checking it below
                 _ = self.compiled_cron

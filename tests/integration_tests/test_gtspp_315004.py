@@ -120,7 +120,7 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
         workflow.add_worker(
             PlatformUpdateTask, {
                 "run_on_boot": True,
-                "delay_seconds": 3600,
+                "delay_seconds": 600,
             }
         )
         workflow.add_worker(NODBFinalizeWorker)
@@ -129,8 +129,7 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
         workflow.add_worker(WISMessageBundleTask, {
             "output_directory_temp": str(bundle_temp),
             "output_directory": str(bundle_final),
-            "delay_seconds": 5,
-            "run_on_boot": False
+            "schedule_mode": "always",
         })
         workflow.add_worker(NODBDuplicateMergeWorker, {
             "merge_directory": str(merge_dir),
