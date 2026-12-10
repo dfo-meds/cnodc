@@ -1,10 +1,8 @@
 from medsutil.exceptions import CodedError
 from medsutil.storage import FilePath
 from medsutil.storage.interface import FeatureFlag
-from nodb.queue import NODBQueueItem
 from pipeman.processing.payload_worker import PayloadWorker
-from pipeman.processing.payloads import FileUploadPayload, Payload
-from pipeman.processing.queue_worker import QueueWorker
+from pipeman.processing.payloads import FileUploadPayload
 
 
 class FileUploadWorker(PayloadWorker):
@@ -17,7 +15,7 @@ class FileUploadWorker(PayloadWorker):
             **kwargs
         )
         self.set_defaults({
-            "allow_overwrite": "always",
+            "allow_overwrite": "source",
             "allow_remove_original": True,
             "queue_name": "file_upload",
         })
