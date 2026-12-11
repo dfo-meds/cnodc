@@ -3,10 +3,13 @@ import typing as t
 
 import medsutil.datadict as dd
 import nodb.base as s
+from medsutil.halts import HaltFlag
 from medsutil.ocproc2 import ParentRecord
 from nodb.interface import NODBInstance
-from nodb.observations import DataMode, NODBObservationData
-from pipeman.programs.nodb.record_manager import CreationResultType
+from nodb.observations import DataMode, NODBObservationData, NODBObservation, NODBBatch, NODBWorkingRecord
+from pipeman.processing.payloads import ObservationPayload, Payload
+from pipeman.processing.workflow import WorkflowController
+from pipeman.programs.nodb.record_manager import CreationResultType, NODBRecordManager
 
 
 class ProductRule(dd.DataDictObject):
@@ -111,10 +114,118 @@ class AndRule(ProductRule):
         return all(x.check(obs_data, record, res_type) for x in self.rules)
 
 
+class ProductAction(dd.DataDictObject):
+
+    product_name: str = dd.p_str()
+
+    def act(self,
+            db: NODBInstance,
+            obs_data: NODBObservationData,
+            payload: Payload | None = None,
+            halt_flag: HaltFlag | None = None):
+        raise NotImplementedError
+
+
+class QueuePayloadAction(ProductAction):
+
+    queue_name: str = dd.p_str()
+
+    def act(self,
+            db: NODBInstance,
+            obs_data: NODBObservationData,
+            payload: Payload | None = None,
+            halt_flag: HaltFlag | None = None):
+        new_payload = ObservationPayload(
+            obs_uuid=obs_data.obs_uuid,
+            received_date=obs_data.received_date,
+        )
+        if payload:
+            new_payload.copy_details_from(payload, False)
+        new_payload.enqueue(db, self.queue_name)
+
+
+class CreateProductObservationAction(ProductAction):
+
+    def act(self,
+            db: NODBInstance,
+            obs_data: NODBObservationData,
+            payload: Payload | None = None,
+            halt_flag: HaltFlag | None = None):
+        existing = ProductObservation.find_by_uuid(db, self.product_name, obs_data.obs_uuid, obs_data.received_date)
+        if existing is None:
+            prod_obs = ProductObservation(
+                product_name=self.product_name,
+                obs_uuid=obs_data.obs_uuid,
+                received_date=obs_data.received_date,
+                processed=0
+            )
+            db.insert_object(prod_obs)
+
+
+class StartWorkflowAction(ProductAction):
+
+    workflow_name: str = dd.p_str()
+    output_data_mode: DataMode = dd.p_enum(DataMode)
+    quality_check_flag: int = dd.p_int()
+    start_from_best: bool = dd.p_bool(default=True)
+
+    def act(self,
+            db: NODBInstance,
+            obs_data: NODBObservationData,
+            payload: Payload | None = None,
+            halt_flag: HaltFlag | None = None):
+        controller = WorkflowController.load_controller(db, self.workflow_name, halt_flag)
+        with NODBRecordManager(db) as rm:
+            best_options = NODBObservation.find_best_copy(
+                db, obs_data.obs_uuid, obs_data.received_date
+            )
+            best_obs_data = None
+            for check_uuid, check_date in best_options:
+                obs = NODBObservationData.find_by_uuid(
+                    db,
+                    check_uuid,
+                    check_date,
+                    limit_fields=[
+                        "obs_uuid",
+                        "received_date",
+                        "data_mode",
+                        "quality_checks",
+                    ],
+                )
+                if best_obs_data is None:
+                    best_obs_data = obs
+                if (
+                        obs is not None
+                        and obs.data_mode is self.output_data_mode
+                        and obs.quality_checks & self.quality_check_flag
+                ):
+                    break
+                if self.start_from_best and best_obs_data is not None:
+                    obs_data = best_obs_data
+                working_uuid = rm.create_working_entry(
+                    obs_data.record,
+                    obs_data.source_file_uuid,
+                    obs_data.received_date,
+                    obs_data.message_idx,
+                    obs_data.record_idx,
+                    data_mode=self.output_data_mode,
+                    quality_flags=obs_data.quality_checks | self.quality_check_flag
+                )
+                if working_uuid is not None:
+                    batch = NODBBatch()
+                    db.insert_object(batch)
+                    # TODO: we should not override existing batch IDs here?!!!
+                    NODBWorkingRecord.bulk_set_batch_uuid(
+                        db, batch_uuid=batch.batch_uuid, working_uuids=[working_uuid]
+                    )
+                    controller.handle_incoming_batch(batch.batch_uuid, {}, db)
+
+
 class ProductDefinition(s.MetadataMixin, s.NODBBaseObject):
     TABLE_NAME = "nodb_product_definitions"
 
     product_name: str | None = s.StringColumn()
+    _product_actions: list = s.JsonListColumn(managed_name="product_actions")
     _product_rule: dict = s.JsonDictColumn(managed_name="product_rule")
 
     def update_from_config(self, config: dict[str, t.Any]):
@@ -122,6 +233,14 @@ class ProductDefinition(s.MetadataMixin, s.NODBBaseObject):
             rule = config.pop("product_rule")
             if rule:
                 self.product_rule = ProductRule.import_from_map(rule)
+            else:
+                self.product_rule = None
+        if "actions" in config:
+            actions = config.pop("actions")
+            if actions:
+                self.product_actions = [ProductAction.import_from_map(a) for a in actions]
+            else:
+                self.product_actions = []
         self.metadata.update(config)
 
     @property
@@ -135,23 +254,23 @@ class ProductDefinition(s.MetadataMixin, s.NODBBaseObject):
         self._product_rule = value.export()
 
     @property
-    def add_to_db_table(self) -> bool:
-        return self.get_metadata("add_to_db_table", False)
+    def product_actions(self) -> list[ProductAction]:
+        if not self._product_actions:
+            return []
+        return [
+            ProductAction.import_from_map(x) for x in self._product_actions
+        ]
 
-    @add_to_db_table.setter
-    def add_to_db_table(self, value: bool):
-        self.set_metadata("add_to_db_table", bool(value))
+    @product_actions.setter
+    def product_actions(self, value: list[ProductAction]):
+        self._product_actions = [
+            x.export() for x in value
+        ]
 
-    @property
-    def queue_name(self) -> str | None:
-        queue_name = self.get_metadata("queue_name", None)
-        if queue_name:
-            return str(queue_name)
-        return None
-
-    @queue_name.setter
-    def queue_name(self, value: str):
-        self.set_metadata("queue_name", str(value) if value else None)
+    def add_product_action(self, action: ProductAction):
+        if not self._product_actions:
+            self._product_actions = []
+        self._product_actions.append(action.export())
 
     def observations(
         self, db: NODBInstance, new_only: bool = True, **kwargs

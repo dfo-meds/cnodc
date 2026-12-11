@@ -26,7 +26,6 @@ class ProductTriggerWorker(NewObservationsWorkflowWorker):
     def process_payload(
         self, payload: NewObservationsPayload
     ) -> QueueItemResult | None:
-        starter = ProductStarter(self.db)
         successes: list[tuple] = []
         failures: list[tuple] = []
         products: list[ProductDefinition] = [
@@ -37,18 +36,41 @@ class ProductTriggerWorker(NewObservationsWorkflowWorker):
             if obs_data is None:
                 failures.append((obs_uuid, obs_date, crt.value))
                 continue
-            successes.append((obs_uuid, obs_date, crt.value))
+            success = True
             for product in products:
-                rule = product.product_rule
-                if rule and rule.check(
-                    obs_data, t.cast(ParentRecord, obs_data.record), crt
-                ):
-                    starter.start_product_build(
-                        product,
-                        obs_uuid,
-                        datetime.date.fromisoformat(obs_date),
-                        payload,
+                rule = None
+                try:
+                    rule = product.product_rule
+                    use_obs = rule and rule.check(
+                        obs_data, t.cast(ParentRecord, obs_data.record), crt
                     )
+                except Exception as e:
+                    e.add_note(f"Product: {product}")
+                    if rule is not None:
+                        e.add_note(f"Rule: {rule}")
+                    self._log.exception("Exception in checking the product rule")
+                    use_obs = False
+                    success = False
+                if use_obs:
+                    try:
+                        actions = product.product_actions
+                    except Exception as e:
+                        e.add_note(f"Product: {product}")
+                        self._log.exception("Exception in loading product actions")
+                        actions = []
+                        success = False
+                    for action in actions:
+                        try:
+                            action.act(self.db, obs_data, payload, self._halt_flag)
+                        except Exception as e:
+                            e.add_note(f"Product: {product}")
+                            e.add_note(f"Action: {action}")
+                            self._log.exception("Exception in executing product action")
+                            success = False
+            if success:
+                successes.append((obs_uuid, obs_date, crt.value))
+            else:
+                failures.append((obs_uuid, obs_date, crt.value))
         if failures:
             self.prevent_default_progression()
             payload1 = NewObservationsPayload(observations=failures)
@@ -59,33 +81,3 @@ class ProductTriggerWorker(NewObservationsWorkflowWorker):
             payload2.enqueue(
                 self.db, self.get_config("next_queue", "workflow_continue")
             )
-
-
-class ProductStarter:
-    def __init__(self, db: NODBInstance) -> None:
-        self.db = db
-
-    def start_product_build(
-        self,
-        product: ProductDefinition,
-        obs_uuid: str,
-        obs_date: datetime.date,
-        payload: NewObservationsPayload,
-    ):
-        queue_name: str | None = product.queue_name
-        if queue_name:
-            obs_payload = ObservationPayload(obs_uuid=obs_uuid, received_date=obs_date)
-            obs_payload.copy_details_from(payload, False)
-            obs_payload.enqueue(self.db, queue_name)
-        if product.add_to_db_table:
-            existing = ProductObservation.find_by_uuid(
-                self.db, product.product_name or "", obs_uuid, obs_date
-            )
-            if existing is None:
-                prod_obs = ProductObservation(
-                    product_name=product.product_name,
-                    obs_uuid=obs_uuid,
-                    received_date=obs_date,
-                    processed=0,
-                )
-                self.db.insert_object(prod_obs)

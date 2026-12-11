@@ -432,11 +432,13 @@ class NODBRecordManager:
         received_date: datetime.date,
         message_idx: int,
         record_idx: int,
+        data_mode: DataMode | None = None,
+        quality_flags: int | None = None,
     ) -> str | None:
-        data_mode = DataMode(
+        data_mode = data_mode or DataMode(
             record.metadata.best("CNODCDataMode", default="??", coerce=str)
         )
-        quality_flags = record.metadata.best("CNODCQualityFlags", default=0, coerce=int)
+        quality_flags = (quality_flags or 0) | record.metadata.best("CNODCQualityFlags", default=0, coerce=int)
         check = NODBWorkingRecord.find_by_source_info(
             self._db,
             source_file_uuid=source_file_uuid,

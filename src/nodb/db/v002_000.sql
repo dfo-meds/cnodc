@@ -120,9 +120,11 @@ COMMENT ON COLUMN nodb_obs.instrument_types IS 'A list of instrument types used 
 CREATE TABLE IF NOT EXISTS nodb_product_definitions (
     product_name        VARCHAR(125)    NOT NULL    PRIMARY KEY,
     product_rule        JSON            DEFAULT NULL,
+    product_actions     JSON            DEFAULT NULL,
     metadata            JSON            DEFAULT NULL
 );
 COMMENT ON TABLE nodb_product_definitions IS 'Stores product definitions';
+COMMENT ON COLUMN nodb_product_definitions.product_actions IS 'A list of JSON-exported actions';
 COMMENT ON COLUMN nodb_product_definitions.product_name IS 'A unique identifier for the product';
 COMMENT ON COLUMN nodb_product_definitions.product_rule IS 'A JSON dictionary or list describing the rules that must be met for the product';
 COMMENT ON COLUMN nodb_product_definitions.metadata IS 'Additional data about the product';
