@@ -1027,6 +1027,7 @@
     restrict_elements:
       - Temperature
       - Depth
+      - Pressure
     value: xbt
     data_type: string
     iterate_after: true
@@ -1130,6 +1131,111 @@
         - "8080:11"
         - "33050:parameters/Temperature/metadata/Quality[TestProtocol=gtspp]"
 
+315006:
+  decode:
+    element: "common/SensorType"
+    restrict_elements:
+      - Temperature
+      - PracticalSalinity
+      - Depth
+    value: xctd
+    data_type: string
+    iterate_after: true
+  encode:
+    instructions:
+      - "1079"
+      - "1011"
+      - "1103"
+      - "1087"
+      - "1019"
+      - "1080"
+      - "5036"
+      - "1036"
+      - "1013"
+      - "1012"
+      - "301011"
+      - "301012"
+      - "301021"
+      - descriptor: 7032
+        element: "common/SensorHeight"
+        filters:
+          SensorHeightReference: local_ground
+        restrict_elements:
+          - WindSpeed
+          - WindDirection
+      - descriptor: 7033
+        element: "common/SensorHeight"
+        filters:
+          SensorHeightReference: water
+        restrict_elements:
+          - WindSpeed
+          - WindDirection
+      - "2002"
+      - "11002"
+      - "11001"
+      - descriptor: 7032
+        element: "common/SensorHeight"
+        filters:
+          SensorHeightReference: local_ground
+        restrict_elements:
+          - AirTemperature
+          - DewPointTemperature
+      - descriptor: 7033
+        element: "common/SensorHeight"
+        filters:
+          SensorHeightReference: water
+        restrict_elements:
+          - AirTemperature
+          - DewPointTemperature
+      - "12101"
+      - "12103"
+      - "7032:NULL"
+      - "7033:NULL"
+      - "302021"
+      - "2031"
+      - "2030"
+      - "22005"
+      - "22032"
+      - "22063"
+      - "8080:4"
+      - "33050:parameters/SeaDepth/metadata/Quality[TestProtocol=gtspp]"
+      - "22178"
+      - "22177"
+      - recordset_type: PROFILE
+        required_elements:
+          - Depth
+          - - Temperature
+            - PracticalSalinity
+        instructions:
+          - "22067"
+          - "8041:13"
+          - "26021:metadata/InstrumentManufacturingDate[year]"
+          - "26022:metadata/InstrumentManufacturingDate[month]"
+          - "26023:metadata/InstrumentManufacturingDate[day]"
+          - "22068"
+          - "25061"
+          - "8041:NULL"
+          - "8080:NULL"
+          - "2171:parameters/Temperature/metadata/SensorSerial"
+          - "302090"
+          - descriptor: 2171
+            element: "common/SensorSerial"
+            restrict_elements:
+              - Temperature
+            use_current_record: false
+          - "2032"
+          - repeats: -1
+            size_descriptor: 31002
+            instructions:
+            - "7063"
+            - "8080:13"
+            - "33050:coordinates/Depth/metadata/Quality[TestProtocol=gtspp]"
+            - "22043"
+            - "8080:11"
+            - "33050:parameters/Temperature/metadata/Quality[TestProtocol=gtspp]"
+            - "22064"
+            - "8080:12"
+            - "33050:parameters/PracticalSalinity/metadata/Quality[TestProtocol=gtspp]"
 
 315010:
   decode:
