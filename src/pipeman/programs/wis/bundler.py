@@ -19,6 +19,16 @@ class WISMessageBundleTask(ScheduledTask):
             "output_directory_temp": None,
             "output_directory": None,
             "maximum_file_size": 1024 * 1024 * 100,
+            "metadata": {
+                "StoragePlan": "HOT",
+                "PublicationPlan": "NONE",
+                "Program": "WIS",
+                "Dataset": "WIS_BUNDLE",
+                "CostUnit": "CNODC",
+                "AccessLevel": "GENERAL",
+                "SecurityLabel": "UNCLASSIFIED",
+                "Compression": "NONE",
+            }
         })
 
     def execute(self):
@@ -67,8 +77,12 @@ class WISMessageBundleTask(ScheduledTask):
                 if not copied:
                     return
                 file_handle = self.send_via_file_queue(
-                    db, temp_file, dir_handle, output_dir,
-                    f"gts-{AwareDateTime.utcnow().strftime('%Y%m%d_%H%M%S')}.{suffix}"
+                    db=db,
+                    source_file=temp_file,
+                    temp_dir=dir_handle,
+                    final_dir=output_dir,
+                    file_name=f"gts-{AwareDateTime.utcnow().strftime('%Y%m%d_%H%M%S')}.{suffix}",
+                    metadata=self.get_config("metadata", None),
                 )
                 try:
                     for copied_message in copied:

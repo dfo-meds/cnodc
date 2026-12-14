@@ -3,7 +3,7 @@ import pathlib
 from medsutil.awaretime import AwareDateTime
 from medsutil.byteseq import ByteSequenceReader
 from medsutil.exceptions import CodedError
-from medsutil.storage import FilePath
+from medsutil.storage import FilePath, StorageTier
 from medsutil.wis import WISMessageParser, WISMessage
 from pipeman.processing.payload_worker import FileWorkflowWorker
 from pipeman.processing.payloads import FilePayload
@@ -22,6 +22,17 @@ class WISPrepassWorker(FileWorkflowWorker):
             "queue_name": "wis_prepass",
             "next_queue": "workflow_continue",
             "upload_directory": None,
+            "storage_tier": "frequent",
+            "metadata": {
+                "StoragePlan": "HOT",
+                "PublicationPlan": "NONE",
+                "Program": "WIS",
+                "Dataset": "BULLETINS",
+                "CostUnit": "CNODC",
+                "AccessLevel": "GENERAL",
+                "SecurityLabel": "UNCLASSIFIED",
+                "Compression": "NONE",
+            }
         })
 
     def process_payload(self, payload: FilePayload) -> QueueItemResult | None:
@@ -52,6 +63,9 @@ class WISPrepassWorker(FileWorkflowWorker):
         with open(temp_file, "wb") as h:
             for b in message.encode():
                 h.write(b)
-        handle.upload(temp_file)
+        tier = self.get_config("storage_tier", None)
+        if tier:
+            tier = StorageTier(tier)
+        handle.upload(temp_file, metadata=self.get_config("metadata", None), storage_tier=tier)
         next_payload = self.file_payload_from_path(handle.path(), AwareDateTime.utcnow())
         self.progress_payload(next_payload)

@@ -29,7 +29,7 @@ from medsutil.ocproc2.util import (
     pair_up_recordsets,
     pair_up_single_elements,
 )
-from medsutil.storage import FilePath, StorageController
+from medsutil.storage import FilePath, StorageController, StorageTier
 from nodb.observations import NODBObservation, NODBObservationData
 from nodb.queue import NODBQueueItem
 from pipeman.processing.payloads import MergedFilePayload
@@ -54,6 +54,15 @@ class NODBDuplicateMergeWorker(QueueWorker):
                 "error_queue": "nodb_merge_errors",
                 "merge_directory": None,
                 "review_all": False,
+                "storage_tier": "frequent",
+                "metadata": {
+                    "StoragePlan": "HOT",
+                    "PublicationPlan": "NONE",
+                    "Program": "MERGE",
+                    "Dataset": "MERGED_FILES",
+                    "CostUnit": "CNODC",
+                    "Compression": "GZIP",
+                }
             }
         )
 
@@ -91,6 +100,9 @@ class NODBDuplicateMergeWorker(QueueWorker):
         item: NODBQueueItem,
     ):
         with self.merge_directory() as merge_dir:
+            tier = self.get_config("storage_tier", None)
+            if tier:
+                tier = StorageTier(tier)
             merge_dir.mkdir(0o664, parents=True)
 
             obs_datas_to_merge = [
@@ -125,7 +137,9 @@ class NODBDuplicateMergeWorker(QueueWorker):
                     f"{now_.year}{now_.month}{now_.day}_{uuid.uuid4()}"
                 )
 
-            file_handle.upload(json_codec.encode_records([new_record]))
+
+
+            file_handle.upload(json_codec.encode_records([new_record]), metadata=self.get_config("metadata", None), storage_tier=tier)
 
             sf = obs_datas_to_merge[0].find_source_file(self.db)
             payload = MergedFilePayload(

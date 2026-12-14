@@ -18,8 +18,7 @@ from medsutil.awaretime import AwareDateTime
 from medsutil.byteseq import ByteSequenceReader
 from medsutil.cached import CachedObjectMixin
 from medsutil.halts import DummyHaltFlag, HaltFlag
-from medsutil.storage import interface, StorageController
-from medsutil.storage.interface import FeatureFlag, StatResult, StorageError, StorageTier
+from medsutil.storage.interface import FeatureFlag, StatResult, StorageError, StorageTier, FilePath, PathType, DestinationType
 
 
 def _convert_local_error(ex):
@@ -204,7 +203,7 @@ class _StorageBinaryWriter(_BaseStorageIO):
                 self._buffer.close()
 
 
-class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
+class BaseStorageHandle(CachedObjectMixin, FilePath, abc.ABC):
     def __init__(
         self,
         path: str,
@@ -366,6 +365,7 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
             )
             self._complete_upload(readable)
             if metadata is not None and self.supports_feature(FeatureFlag.METADATA):
+                from medsutil.storage.core import StorageController
                 self.set_metadata(StorageController.extend_metadata(metadata, _tier=storage_tier))
             if storage_tier is not None and self.supports_feature(FeatureFlag.TIERING):
                 self.set_tier(storage_tier, metadata_already_set=True)
@@ -479,7 +479,7 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
         pattern: str | None = None,
         recursive: bool = True,
         case_sensitive: bool = False,
-        path_types: interface.PathType = interface.PathType.BOTH,
+        path_types: PathType = PathType.BOTH,
     ) -> t.Iterable[t.Self]:
         """Find all files that match the given pattern."""
         self._log.trace(
@@ -504,15 +504,15 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
     def iterdir(
         self,
         recursive: bool = True,
-        path_types: interface.PathType = interface.PathType.BOTH,
+        path_types: PathType = PathType.BOTH,
     ) -> t.Iterable[t.Self]:
         for dir_name, dir_names, file_names in self.walk():
             if not dir_name.endswith("/"):
                 dir_name += "/"
-            if interface.PathType.FILE in path_types:
+            if PathType.FILE in path_types:
                 for f in file_names:
                     yield self.from_absolute_path(dir_name + f, as_dir=False)
-            if interface.PathType.DIRECTORY in path_types:
+            if PathType.DIRECTORY in path_types:
                 for d in dir_names:
                     yield self.from_absolute_path(dir_name + d, as_dir=True)
             if not recursive:
@@ -588,10 +588,12 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
             tier = None
             if self.supports_feature(FeatureFlag.TIERING):
                 tier = self.get_tier()
+            from medsutil.storage.core import StorageController
             self._set_metadata(StorageController.extend_metadata(metadata, _tier=tier))
 
     def update_metadata(self, metadata: dict[str, str]):
         if self.supports_feature(FeatureFlag.METADATA):
+            from medsutil.storage.core import StorageController
             md = self.stat().metadata or {}
             md.update(metadata)
             self._set_metadata(StorageController.extend_metadata(md))
@@ -639,13 +641,13 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
             self._chmod(mode)
 
     def copy_into(
-        self, destination_dir: interface.DestinationType, allow_overwrite: bool = False
-    ) -> interface.DestinationType:
+        self, destination_dir: DestinationType, allow_overwrite: bool = False
+    ) -> DestinationType:
         return self.copy(destination_dir.subfile(self.name), allow_overwrite)
 
     def copy(
-        self, destination: interface.DestinationType, allow_overwrite: bool = False
-    ) -> interface.DestinationType:
+        self, destination: DestinationType, allow_overwrite: bool = False
+    ) -> DestinationType:
         if type(destination) == type(self):
             return self._local_fast_copy(destination, allow_overwrite)
         else:
@@ -657,8 +659,8 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
         return self._copy(destination, allow_overwrite)
 
     def _copy(
-        self, destination: interface.DestinationType, allow_overwrite: bool = False
-    ) -> interface.DestinationType:
+        self, destination: DestinationType, allow_overwrite: bool = False
+    ) -> DestinationType:
         kwargs = {}
         if self.supports_feature(FeatureFlag.METADATA) and destination.supports_feature(
             FeatureFlag.METADATA
@@ -675,23 +677,23 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
         return destination
 
     def rename(
-        self, destination: interface.DestinationType
-    ) -> interface.DestinationType:
+        self, destination: DestinationType
+    ) -> DestinationType:
         return self.move(destination, allow_overwrite=False)
 
     def replace(
-        self, destination: interface.DestinationType
-    ) -> interface.DestinationType:
+        self, destination: DestinationType
+    ) -> DestinationType:
         return self.move(destination, allow_overwrite=True)
 
     def move_into(
-        self, destination_dir: interface.DestinationType, allow_overwrite: bool = False
-    ) -> interface.DestinationType:
+        self, destination_dir: DestinationType, allow_overwrite: bool = False
+    ) -> DestinationType:
         return self.move(destination_dir.subfile(self.name), allow_overwrite)
 
     def move(
-        self, destination: interface.DestinationType, allow_overwrite: bool = False
-    ) -> interface.DestinationType:
+        self, destination: DestinationType, allow_overwrite: bool = False
+    ) -> DestinationType:
         if type(destination) == type(self):
             self._local_fast_move(destination, allow_overwrite)
         else:
@@ -704,8 +706,8 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
         return self._move(destination, allow_overwrite)
 
     def _move(
-        self, destination: interface.DestinationType, allow_overwrite: bool = False
-    ) -> interface.DestinationType:
+        self, destination: DestinationType, allow_overwrite: bool = False
+    ) -> DestinationType:
         kwargs = {}
         if self.supports_feature(FeatureFlag.METADATA) and destination.supports_feature(
             FeatureFlag.METADATA

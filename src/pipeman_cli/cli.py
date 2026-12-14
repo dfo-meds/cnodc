@@ -45,6 +45,9 @@ def build_cli():
 
     commands["fastgrid"] = t.cast(click.Group, fastgrid.fastgrid)
 
+    from pipeman_cli import storage
+    commands["storage"] = storage.storage
+
     from pipeman_cli import platforms
 
     commands["platforms"] = t.cast(click.Group, platforms.platforms)

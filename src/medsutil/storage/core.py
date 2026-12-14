@@ -235,7 +235,8 @@ def extend_cnodc_metadata(metadata: dict[str, t.Any]) -> dict[str, t.Any]:
             del metadata["AutomatedRelease"]
         if "ReleaseDate" in metadata:
             del metadata["ReleaseDate"]
-    metadata["ProgramName"] = metadata.get("ProgramName", "UNKNOWN")
+    metadata["Program"] = metadata.get("Program", "UNKNOWN")
+    
     metadata["Dataset"] = metadata.get("Dataset", "UNKNOWN")
     metadata["CostUnit"] = metadata.get("CostUnit", "UNKNOWN")
     metadata["PublicationPlan"] = metadata.get("PublicationPlan", "UNKNOWN")

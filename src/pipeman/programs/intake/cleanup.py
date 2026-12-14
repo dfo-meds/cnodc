@@ -6,7 +6,7 @@ import zirconium as zr
 
 from medsutil import awaretime
 from medsutil.awaretime import AwareDateTime
-from medsutil.storage import FilePath
+from medsutil.storage import FilePath, StorageTier
 from pipeman.processing.scheduled_task import ScheduledTask
 
 
@@ -23,12 +23,18 @@ class DirectoryArchiveTask(ScheduledTask):
             "archive_directory": None,
             "max_file_age_seconds": 3600 * 24 * 7 * 26,
             "max_bundle_count": 10000,
+            "metadata": None,
+            "storage_tier": str,
         }
 
     def execute(self):
         with self.get_handle(self.get_config("intake_directory", None), True) as directory:
             max_count = self.get_config("max_bundle_count", 10000)
             max_age = AwareDateTime.utcnow() - datetime.timedelta(self.get_config("max_file_age_seconds", 3600 * 24 * 7 * 26))
+            metadata = self.get_config("metadata", None)
+            storage_tier = self.get_config("storage_tier", None)
+            if storage_tier is not None:
+                storage_tier = StorageTier(storage_tier)
             work = [directory]
             remove_list: list[FilePath] = []
             first = True
@@ -66,7 +72,7 @@ class DirectoryArchiveTask(ScheduledTask):
                             for file in local_list:
                                 bundle.add(file)
                         remote = archive.child(local_bundle.name)
-                        remote.upload(local_bundle)
+                        remote.upload(local_bundle, storage_tier=storage_tier, metadata=metadata)
                 for file in remove_list:
                     file.remove()
 

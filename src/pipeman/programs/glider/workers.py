@@ -30,12 +30,20 @@ class GliderConversionWorker(PayloadWorker):
             {
                 "queue_name": "glider_ego_conversion",
                 "openglider_directory": None,
+                "openglider_storage_tier": "frequent",
                 "openglider_erddap_directory": None,
+                "openglider_erddap_storage_tier": "frequent",
                 "next_queue": "workflow_continue",
                 "metadata_queue": "dmd_metadata_push",
                 "gzip_erddap": True,
                 "gzip_openglider": True,
                 "autopublish": True,
+                "metadata": {
+                    "Program": "GLIDERS",
+                    "CostUnit": "MEDS",
+                    "AccessLevel": "GENERAL",
+                    "SecurityLabel": "UNCLASSIFIED",
+                },
             }
         )
         self._target_dir: FilePath | None = None
@@ -105,10 +113,17 @@ class GliderConversionWorker(PayloadWorker):
                     )
                 )
 
-        erddap_storage_metadata = self.storage.extend_metadata(
-            program_name="GLIDERS", dataset_name=mission_id
-        )
-        og_storage_metadata = erddap_storage_metadata.copy()
+        erddap_storage_metadata = {
+            "Dataset": mission_id,
+            "PublicationPlan": "ERDDAP"
+
+        }
+        erddap_storage_metadata.update(self.get_config("metadata", {}))
+        og_storage_metadata = {
+            "Dataset": mission_id,
+            "PublicationPlan": "DIRECT",
+        }
+        og_storage_metadata.update(self.get_config("metadata", {}))
 
         gzip_file = self.temp_dir() / "openglider.nc.gz"
         gzipped = False
@@ -121,14 +136,14 @@ class GliderConversionWorker(PayloadWorker):
             self.gzip_local_file(new_file, gzip_file)
             gzipped = True
             erddap_target_name = filename + ".gz"
-            erddap_storage_metadata["Gzip"] = "YES"
+            erddap_storage_metadata["Compression"] = "GZIP"
             erddap_file = gzip_file
         if self.get_config("gzip_openglider", True):
             if not gzipped:
                 self._log.debug("Gzipped local file for upload")
                 self.gzip_local_file(new_file, gzip_file)
             og_target_name = filename + ".gz"
-            og_storage_metadata["Gzip"] = "YES"
+            og_storage_metadata["Compression"] = "GZIP"
             og_file = gzip_file
 
         target_file = self._target_dir.child(og_target_name, False)
