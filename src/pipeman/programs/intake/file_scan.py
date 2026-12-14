@@ -135,6 +135,7 @@ class FileScanTask(ScheduledTask):
                                 "source": self.process_full_id,
                                 "scan-batch": batch_id,
                                 "scan-target": scan_target.path(),
+                                "source-file-identifier": file.path(),
                                 "scanned-time": awaretime.AwareDateTime.utcnow().isoformat(),
                             }
                         )
