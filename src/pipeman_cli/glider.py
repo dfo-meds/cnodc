@@ -61,7 +61,7 @@ def dump_metadata(original_file, output_file):
         h.write(
             json.dumpb(
                 OpenGliderConverter.build()
-                .build_metadata(original_file)
+                .extend_metadata(original_file)
                 .build_request_body()
             )
         )

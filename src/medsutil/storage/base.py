@@ -18,7 +18,7 @@ from medsutil.awaretime import AwareDateTime
 from medsutil.byteseq import ByteSequenceReader
 from medsutil.cached import CachedObjectMixin
 from medsutil.halts import DummyHaltFlag, HaltFlag
-from medsutil.storage import interface
+from medsutil.storage import interface, StorageController
 from medsutil.storage.interface import FeatureFlag, StatResult, StorageError, StorageTier
 
 
@@ -338,8 +338,7 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
         else:
             storage_tier = None
         if self.supports_feature(FeatureFlag.METADATA):
-            metadata: dict = metadata or {}
-            self._add_default_metadata(metadata, storage_tier)
+            metadata = metadata or {}
         else:
             metadata = None
         if buffer_size is None or (
@@ -366,17 +365,16 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
                 storage_tier=storage_tier,
             )
             self._complete_upload(readable)
+            if metadata is not None and self.supports_feature(FeatureFlag.METADATA):
+                self.set_metadata(StorageController.extend_metadata(metadata, _tier=storage_tier))
+            if storage_tier is not None and self.supports_feature(FeatureFlag.TIERING):
+                self.set_tier(storage_tier, metadata_already_set=True)
             self._log.trace("Upload complete")
         except Exception:
             if remove_on_error:
                 self._log.trace("Error during upload, removing any uploaded file")
                 self.remove()
             raise  # pragma: no coverage
-
-            if metadata is not None and self.supports_feature(FeatureFlag.METADATA):
-                self.set_metadata(metadata)
-            if storage_tier is not None and self.supports_feature(FeatureFlag.TIERING):
-                self.set_tier(storage_tier)
 
     def _upload_from_any(self, readable: ct.SupportsByteStreaming, **kwargs):
         if ct.is_binary_readable(readable):
@@ -587,7 +585,16 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
     def set_metadata(self, metadata: dict[str, str]):
         """Set metadata."""
         if self.supports_feature(FeatureFlag.METADATA):
-            self._set_metadata(metadata)
+            tier = None
+            if self.supports_feature(FeatureFlag.TIERING):
+                tier = self.get_tier()
+            self._set_metadata(StorageController.extend_metadata(metadata, _tier=tier))
+
+    def update_metadata(self, metadata: dict[str, str]):
+        if self.supports_feature(FeatureFlag.METADATA):
+            md = self.stat().metadata or {}
+            md.update(metadata)
+            self._set_metadata(StorageController.extend_metadata(md))
 
     def get_metadata(self) -> dict[str, str]:
         """Retrieve metadata"""
@@ -601,10 +608,12 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
             return self.stat().tier
         return None
 
-    def set_tier(self, tier: StorageTier):
+    def set_tier(self, tier: StorageTier, metadata_already_set: bool = False):
         """Set the storage tier."""
         if self.supports_feature(FeatureFlag.TIERING):
             self._set_tier(tier)
+            if not metadata_already_set:
+                self.update_metadata({})
 
     def size(self) -> int | None:
         """Retrieve the size of the file."""
@@ -662,7 +671,7 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
         ):
             tier = self.get_tier()
             if tier is not None:
-                destination.set_tier(tier)
+                destination.set_tier(tier, metadata_already_set=True)
         return destination
 
     def rename(
@@ -709,7 +718,7 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
         ):
             tier = self.get_tier()
             if tier is not None:
-                destination.set_tier(tier)
+                destination.set_tier(tier, metadata_already_set=True)
         if self.supports_feature(FeatureFlag.REMOVAL):
             self.remove()
         return destination
@@ -781,13 +790,6 @@ class BaseStorageHandle(CachedObjectMixin, interface.FilePath, abc.ABC):
     def supports(file_path: str) -> bool:
         """Check if this handle class supports the given file path."""
         raise NotImplementedError  # pragma: no coverage
-
-    @staticmethod
-    def _add_default_metadata(metadata: dict, storage_tier: StorageTier | None = None):
-        """Add default metadata to the file based on NODB standards."""
-        from medsutil.storage import StorageController
-
-        StorageController.apply_default_metadata(metadata, storage_tier=storage_tier)
 
     # These methods are optional
 

@@ -422,7 +422,7 @@ class WorkflowController:
             if not file_handle.supports_feature(FeatureFlag.TIERING):
                 storage_tier = None
             if file_handle.supports_feature(FeatureFlag.METADATA):
-                storage_metadata = self.storage.build_metadata(
+                storage_metadata = self.storage.extend_metadata(
                     gzip=gzip,
                     storage_tier=storage_tier,
                 )

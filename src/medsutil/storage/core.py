@@ -5,9 +5,10 @@ import typing as t
 from contextlib import contextmanager
 
 import zirconium
+import zrlog
 from autoinject import injector
 
-from medsutil import awaretime
+from medsutil.awaretime import AwareDateTime
 from medsutil.halts import HaltFlag
 from medsutil.storage.azure_blob import AzureBlobHandle
 from medsutil.storage.azure_files import AzureFileHandle
@@ -20,11 +21,29 @@ class AccessLevel(enum.Enum):
     General = "GENERAL"
     Embargoed = "EMBARGOED"
     Controlled = "CONTROLLED"
+    Unknown = "UNKNOWN"
 
 
 class SecurityLevel(enum.Enum):
     Unclassified = "UNCLASSIFIED"
     ProtectedA = "PROTECTED A"
+    Unknown = "UNKNOWN"
+
+
+class CompressionType(enum.Enum):
+    GZIP = "GZIP"
+    TAR = "TAR"
+    ZIP = "ZIP"
+    TAR_GZIP = "TAR_GZIP"
+    NONE = "NONE"
+    UNKNOWN = "UNKNOWN"
+
+
+class PublicationPlan(enum.Enum):
+    Unpublished = "NONE"
+    DirectDownload = "DIRECT"
+    ERDDAP = "ERDDAP"
+    GEOSERVER = "GEOSERVER"
 
 
 @injector.injectable_global
@@ -41,6 +60,8 @@ class StorageController:
     """
 
     config: zirconium.ApplicationConfig = None
+
+    metadata_providers = None
 
     @injector.construct
     def __init__(self):
@@ -59,6 +80,12 @@ class StorageController:
         fp = t.cast(FilePath, self.get_filepath(file_path, halt_flag, True))
         with fp as fp:
             yield fp
+
+    @staticmethod
+    def add_metadata_provider(cb: t.Callable[[dict[str, t.Any]], dict[str, t.Any]]):
+        if StorageController.metadata_providers is None:
+            StorageController.metadata_providers = []
+        StorageController.metadata_providers.append(cb)
 
     def get_filepath(
         self,
@@ -98,57 +125,120 @@ class StorageController:
             return file_path
 
     @staticmethod
-    def build_metadata(
-        program_name: str = "UNKNOWN",
-        dataset_name: str = "UNKNOWN",
-        cost_unit: str = "MEDS",
-        gzip: bool = False,
-        access_level: AccessLevel = None,
-        security_label: SecurityLevel = SecurityLevel.Unclassified,
-        release_date: datetime.datetime | None = None,
-        automate_release: bool = False,
-        storage_tier: StorageTier | None = StorageTier.FREQUENT,
-    ):
-        if access_level is None:
-            if security_label == SecurityLevel.ProtectedA:
-                access_level = AccessLevel.Controlled
-            elif release_date:
-                access_level = AccessLevel.Embargoed
-            else:
-                access_level = AccessLevel.General
-        metadata = {
-            "Program": program_name,
-            "Dataset": dataset_name,
-            "CostUnit": cost_unit,
-            "Gzip": "YES" if gzip else "NO",
-            "AccessLevel": access_level.value,
-            "SecurityLabel": security_label.value,
-            "AutomatedRelease": "YES" if automate_release else "NO",
-            "ReleaseDate": release_date.isoformat() if release_date else "",
-            "StorageTier": storage_tier.value if storage_tier else "",
-        }
-        return metadata
+    def extend_metadata(metadata_: dict[str, t.Any] | None = None, **kwargs) -> dict[str, str]:
+        metadata = metadata_ or {}
+        metadata.update(kwargs)
+        if StorageController.metadata_providers:
+            for provider in StorageController.metadata_providers:
+                metadata = provider(metadata)
+        md = {}
+        for x, y in metadata.items():
+            if x.startswith("_"):
+                continue
+            value = StorageController.to_string(y)
+            if value is not None:
+                md[str(x)] = value
+        return md
 
     @staticmethod
-    def apply_default_metadata(md: dict, **kwargs):
-        if md.get("AccessLevel"):
-            kwargs["access_level"] = AccessLevel(md["AccessLevel"])
-        if md.get("SecurityLabel"):
-            kwargs["security_label"] = SecurityLevel(md["SecurityLabel"])
-        if md.get("CostUnit"):
-            kwargs["cost_unit"] = md["CostUnit"]
-        if md.get("Program"):
-            kwargs["program_name"] = md["Program"]
-        if md.get("Dataset"):
-            kwargs["dataset_name"] = md["Dataset"]
-        if "Gzip" in md:
-            kwargs["gzip"] = md["Gzip"] == "YES"
-        if "AutomatedRelease" in md:
-            kwargs["automate_release"] = md["AutomatedRelease"] == "YES"
-        if md.get("ReleaseDate"):
-            kwargs["release_date"] = awaretime.AwareDateTime.utcfromisoformat(
-                md["ReleaseDate"]
-            )
-        if md.get("StorageTier"):
-            kwargs["storage_tier"] = StorageTier(md["StorageTier"])
-        md.update(StorageController.build_metadata(**kwargs))
+    def to_string(v) -> str | None:
+        if isinstance(v, enum.Enum):
+            return str(v.value)
+        elif isinstance(v, datetime.date):
+            return v.isoformat()
+        elif v is True:
+            return "YES"
+        elif v is False:
+            return "NO"
+        return str(v)
+
+
+# TODO: move this to a CNODC specific location but make sure it's always loaded
+logger = zrlog.get_logger("cnodc.storage.metadata")
+
+def extend_cnodc_metadata(metadata: dict[str, t.Any]) -> dict[str, t.Any]:
+
+    # StorageTier validation
+    tier = metadata.get("_tier", None)
+    if tier == StorageTier.FREQUENT or tier == "frequent":
+        metadata["StorageTier"] = "FREQUENT"
+    elif tier == StorageTier.INFREQUENT or tier == "infrequent":
+        metadata["StorageTier"] = "INFREQUENT"
+    elif tier == StorageTier.ARCHIVAL or tier == "archival":
+        metadata["StorageTier"] = "ARCHIVAL"
+    elif "StorageTier" in metadata:
+        del metadata["StorageTier"]
+
+    # Validate compression flag
+    compression = metadata.get("Compression", None)
+    if compression is None or compression == "":
+        if metadata.get("Gzip", "") == "YES":
+            metadata["Compression"] = CompressionType.GZIP
+        else:
+            metadata["Compression"] = CompressionType.NONE
+    else:
+        try:
+            _ = CompressionType(compression) if not isinstance(compression, CompressionType) else compression
+        except ValueError:
+            logger.exception(f"Unrecognized compression type [{compression}]")
+            metadata["Compression"] = CompressionType.UNKNOWN
+    # deprecated
+    if "Gzip" in metadata:
+        del metadata["Gzip"]
+
+    release_date = metadata.get("ReleaseDate", None)
+    access_level = metadata.get("AccessLevel", None)
+    security_label = metadata.get("SecurityLabel", None)
+
+    # Security Label
+    if security_label is None or security_label == "":
+        metadata["SecurityLabel"] = SecurityLevel.Unclassified
+    else:
+        try:
+            _ = SecurityLevel(security_label)
+        except ValueError:
+            logger.exception(f"Unrecognized security label [{security_label}]")
+            metadata["SecurityLabel"] = SecurityLevel.Unknown
+
+    # Access level
+    if access_level is None or access_level == "":
+        if security_label is SecurityLevel.ProtectedA or security_label == "PROTECTED A":
+            metadata["AccessLevel"] = AccessLevel.Controlled
+        elif release_date:
+            metadata["AccessLevel"] = AccessLevel.Embargoed
+        else:
+            metadata["AccessLevel"] = AccessLevel.General
+    else:
+        try:
+            _ = AccessLevel(access_level)
+        except ValueError:
+            logger.exception(f"Unrecognized access level [{access_level}]")
+            metadata["AccessLevel"] = AccessLevel.Unknown
+
+    # Release date validation
+    if release_date:
+        if isinstance(release_date, str):
+            try:
+                release_date = AwareDateTime.fromisoformat(release_date)
+            except ValueError:
+                logger.exception("Invalid release date %s", release_date)
+                release_date = None
+                del metadata["ReleaseDate"]
+    if release_date:
+        auto_release = metadata.get("AutomatedRelease", None)
+        if auto_release is None or auto_release == "":
+            metadata["AutomatedRelease"] = "NO"
+        else:
+            metadata["AutomatedRelease"] = "NO" if auto_release is False or auto_release == "NO" else "YES"
+    else:
+        if "AutomatedRelease" in metadata:
+            del metadata["AutomatedRelease"]
+        if "ReleaseDate" in metadata:
+            del metadata["ReleaseDate"]
+    metadata["ProgramName"] = metadata.get("ProgramName", "UNKNOWN")
+    metadata["Dataset"] = metadata.get("Dataset", "UNKNOWN")
+    metadata["CostUnit"] = metadata.get("CostUnit", "UNKNOWN")
+    metadata["PublicationPlan"] = metadata.get("PublicationPlan", "UNKNOWN")
+    return metadata
+
+StorageController.add_metadata_provider(extend_cnodc_metadata)

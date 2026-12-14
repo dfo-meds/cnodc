@@ -8,7 +8,7 @@ from medsutil.storage.core import AccessLevel, SecurityLevel
 class TestStorageController(ut.TestCase):
     def test_default_metadata(self):
         sc = StorageController()
-        md = sc.build_metadata(
+        md = sc.extend_metadata(
             "pname",
             "dname",
             "cunit",
@@ -66,14 +66,14 @@ class TestStorageController(ut.TestCase):
 
     def test_default_access_level_embargoed(self):
         sc = StorageController()
-        md = sc.build_metadata(release_date=datetime.datetime(2015, 1, 2, 3, 4, 5))
+        md = sc.extend_metadata(release_date=datetime.datetime(2015, 1, 2, 3, 4, 5))
         self.assertEqual(md["AccessLevel"], AccessLevel.Embargoed.value)
         self.assertEqual(md["SecurityLabel"], SecurityLevel.Unclassified.value)
         self.assertEqual(md["ReleaseDate"], "2015-01-02T03:04:05")
 
     def test_default_access_level_controlled(self):
         sc = StorageController()
-        md = sc.build_metadata(security_label=SecurityLevel.ProtectedA)
+        md = sc.extend_metadata(security_label=SecurityLevel.ProtectedA)
         self.assertEqual(md["AccessLevel"], AccessLevel.Controlled.value)
         self.assertEqual(md["SecurityLabel"], SecurityLevel.ProtectedA.value)
         self.assertEqual(md["ReleaseDate"], "")

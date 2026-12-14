@@ -105,7 +105,7 @@ class GliderConversionWorker(PayloadWorker):
                     )
                 )
 
-        erddap_storage_metadata = self.storage.build_metadata(
+        erddap_storage_metadata = self.storage.extend_metadata(
             program_name="GLIDERS", dataset_name=mission_id
         )
         og_storage_metadata = erddap_storage_metadata.copy()

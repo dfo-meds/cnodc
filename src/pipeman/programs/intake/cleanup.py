@@ -1,17 +1,81 @@
 import datetime
 import pathlib
+import tarfile
 
 import zirconium as zr
 
 from medsutil import awaretime
+from medsutil.awaretime import AwareDateTime
+from medsutil.storage import FilePath
 from pipeman.processing.scheduled_task import ScheduledTask
+
+
+class DirectoryArchiveTask(ScheduledTask):
+
+    def __init__(self, **kwargs):
+        super().__init__(
+            process_name="directory_archiver",
+            process_version="1.0",
+            **kwargs
+        )
+        self.set_defaults = {
+            "intake_directory": None,
+            "archive_directory": None,
+            "max_file_age_seconds": 3600 * 24 * 7 * 26,
+            "max_bundle_count": 10000,
+        }
+
+    def execute(self):
+        with self.get_handle(self.get_config("intake_directory", None), True) as directory:
+            max_count = self.get_config("max_bundle_count", 10000)
+            max_age = AwareDateTime.utcnow() - datetime.timedelta(self.get_config("max_file_age_seconds", 3600 * 24 * 7 * 26))
+            work = [directory]
+            remove_list: list[FilePath] = []
+            first = True
+            while work:
+                current_dir = work.pop()
+                found_any = False
+                for file in current_dir.iterdir():
+                    found_any = True
+                    if file.is_file():
+                        mtime = file.modified_datetime()
+                        if mtime is not None and mtime < max_age:
+                            remove_list.append(file)
+                            if len(remove_list) >= max_count:
+                                break
+                    else:
+                        work.append(file)
+                if not (first or found_any):
+                    current_dir.rmdir()
+            if remove_list:
+                archive_dir = self.get_config("archive_directory", None)
+                if archive_dir is not None:
+                    with self.get_handle(archive_dir, True) as archive:
+                        if not archive.is_dir():
+                            raise ValueError("should be a directory")
+                        index_file = self.temp_dir() / "file_list.txt"
+                        local_list = [index_file]
+                        with open(index_file, "w") as h:
+                            for idx, file in enumerate(remove_list, start=1):
+                                h.write(f"{idx},{file.path()}\n")
+                                local_path = self.temp_dir() / f"{idx}.{file.name}"
+                                file.download(local_path)
+                                local_list.append(local_path)
+                        local_bundle = self.temp_dir() / f"{AwareDateTime.utcnow().strftime("%Y%m%d%H%M%S")}.tar.gz"
+                        with tarfile.open(local_bundle, "w:gz") as bundle:
+                            for file in local_list:
+                                bundle.add(file)
+                        remote = archive.child(local_bundle.name)
+                        remote.upload(local_bundle)
+                for file in remove_list:
+                    file.remove()
 
 
 class RequestCleanupTask(ScheduledTask):
     app_config: zr.ApplicationConfig = None
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, log_name="medweb.intake.cleanup", **kwargs)
+    def __init__(self, **kwargs):
+        super().__init__(process_name="web_intake_cleaner", process_version="1.0", **kwargs)
         self._requests_dir = None
         self._request_dir_failed = False
         self.set_defaults({"max_request_age_seconds": 3600})
