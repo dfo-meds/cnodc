@@ -1,5 +1,5 @@
 from medsutil.ocproc2 import SingleElement
-from pipeman.programs.dedupe.dedupe import CompareResult, NODBDuplicateCheck
+from pipeman.programs.nodb.dedupe import CompareResult, NODBDuplicateCheck
 from tests.helpers.base_test_case import BaseTestCase, sub_tests
 
 

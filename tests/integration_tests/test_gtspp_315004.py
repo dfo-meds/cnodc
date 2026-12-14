@@ -15,8 +15,8 @@ from nodb.observations import (
     PlatformStatus,
 )
 from pipeman.processing.progressor import WorkflowProgressWorker
-from pipeman.programs.dedupe.dedupe import NODBDuplicateCheck
-from pipeman.programs.dedupe.merger import NODBDuplicateMergeWorker
+from pipeman.programs.nodb.dedupe import NODBDuplicateCheck
+from pipeman.programs.nodb.merger import NODBDuplicateMergeWorker
 from pipeman.programs.file_scan import FileDownloadWorker, FileScanTask
 from pipeman.programs.gtspp.constant import GTSPPConstantTest
 from pipeman.programs.gtspp.coordinate import GTSPPCoordinateCheck
