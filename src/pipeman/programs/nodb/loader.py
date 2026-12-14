@@ -191,7 +191,7 @@ class NODBDecodeLoadWorker(WorkflowWorker):
                 payload.get_metadata("source-name", ""),
                 payload.get_metadata("program-name", ""),
                 payload.get_metadata("source-file-identifier", ""),
-                payload.last_modified_date,
+                last_modified_date=payload.last_modified_date,
             )
         elif isinstance(payload, SourceFilePayload):
             return payload.load_source_file(self.db)

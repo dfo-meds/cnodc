@@ -86,7 +86,7 @@ class WISMessageDeduplicationWorker(FileWorkflowWorker):
             payload.get_metadata("source-name", ""),
             payload.get_metadata("program-name", ""),
             payload.get_metadata("source-file-identifier", ""),
-            message.received_date,
+            last_modified_date=payload.last_modified_date
         )
         wis = WISIncomingMessage(
             wis_versions=message.supported_versions,

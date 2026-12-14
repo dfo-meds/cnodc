@@ -42,9 +42,9 @@ ALTER TABLE nodb_obs_data DROP COLUMN duplicate_received_date;
 
 
 -- "Replaces" relationship for source files
-ALTER TABLE nodb_source_files ADD COLUMN source_file_identifier VARCHAR(256) DEFAULT NULL;
+ALTER TABLE nodb_source_files ADD COLUMN source_file_identifier TEXT DEFAULT NULL;
 COMMENT ON COLUMN nodb_source_files.source_file_identifier IS 'A unique identifier for this data file that is the same when it is submitted';
-ALTER TABLE nodb_source_files ADD COLUMN source_file_version INT DEFAULT NULL;
+ALTER TABLE nodb_source_files ADD COLUMN source_file_version BIGINT DEFAULT NULL;
 COMMENT ON COLUMN nodb_source_files.source_file_version IS 'The version of this file (higher versions replace lower versions)';
 
 
@@ -54,7 +54,7 @@ ALTER TABLE nodb_working ADD COLUMN data_mode CHAR(2) DEFAULT '??';
 COMMENT ON COLUMN nodb_working.data_mode IS 'The mode of the data (RT or DM)';
 ALTER TABLE nodb_working ADD COLUMN quality_checks BIGINT DEFAULT 0;
 COMMENT ON COLUMN nodb_working.quality_checks IS 'Quality checks that have been applied to the data (as an int flag)';
-ALTER TABLE nodb_working ADD COLUMN observation_identifier VARCHAR(255) DEFAULT NULL;
+ALTER TABLE nodb_working ADD COLUMN observation_identifier TEXT DEFAULT NULL;
 COMMENT ON COLUMN nodb_working.observation_identifier IS 'A unique identifier for this observation that is the same (or not set) for the same observation';
 
 DROP INDEX IF EXISTS ix_nodb_obs_data_source_info;
@@ -63,7 +63,7 @@ ALTER TABLE nodb_obs_data ADD COLUMN data_mode CHAR(2) DEFAULT '??';
 COMMENT ON COLUMN nodb_obs_data.data_mode IS 'The mode of the data (RT or DM)';
 ALTER TABLE nodb_obs_data ADD COLUMN quality_checks BIGINT DEFAULT 0;
 COMMENT ON COLUMN nodb_obs_data.quality_checks IS 'Quality checks that have been applied to the data (as an int flag)';
-ALTER TABLE nodb_obs_data ADD COLUMN observation_identifier VARCHAR(255) DEFAULT NULL;
+ALTER TABLE nodb_obs_data ADD COLUMN observation_identifier TEXT DEFAULT NULL;
 COMMENT ON COLUMN nodb_obs_data.observation_identifier IS 'A unique identifier for this observation that is the same (or not set) for the same observation';
 
 ALTER TABLE nodb_obs DROP COLUMN processing_level;
@@ -71,7 +71,7 @@ ALTER TABLE nodb_obs ADD COLUMN data_mode CHAR(2) DEFAULT '??';
 COMMENT ON COLUMN nodb_obs.data_mode IS 'The mode of the data (RT or DM)';
 ALTER TABLE nodb_obs ADD COLUMN quality_checks BIGINT DEFAULT 0;
 COMMENT ON COLUMN nodb_obs.quality_checks IS 'Quality checks that have been applied to the data (as an int flag)';
-ALTER TABLE nodb_obs ADD COLUMN observation_identifier VARCHAR(255) DEFAULT NULL;
+ALTER TABLE nodb_obs ADD COLUMN observation_identifier TEXT DEFAULT NULL;
 COMMENT ON COLUMN nodb_obs.observation_identifier IS 'A unique identifier for this observation that is the same (or not set) for the same observation';
 
 -- Min and max time ranges

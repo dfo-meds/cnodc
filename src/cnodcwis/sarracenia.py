@@ -62,7 +62,7 @@ class SendToAzureQueue(FlowCB):
     def _build_azure_message(self, sarra_message: dict) -> str:
         current_time = datetime.datetime.now(datetime.timezone.utc).isoformat()
         file_path = (pathlib.Path(sarra_message.get("new_dir", "")) / sarra_message.get("new_file", "")).absolute()
-        identity: dict | None = sarra_message.get("identity", None)
+
         lmd = sarra_message.get("mtime", None)
         if not lmd:
             lmd = sarra_message.get("pubTime", None)
@@ -73,6 +73,7 @@ class SendToAzureQueue(FlowCB):
             "workflow": self._workflow,
             "filename": file_path.name,
             "last-modified-date": lmd,
+            "source-file-identifier": f"{sarra_message.get("baseUrl", "")}{sarra_message.get('relPath', '')}",
             "wis-received": current_time,
             "wis-pub-time": sarra_message.get("pubTime", None),
             "wis-topic": sarra_message.get("topic", None),

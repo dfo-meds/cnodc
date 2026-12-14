@@ -13,6 +13,7 @@ from medsutil.awaretime import AwareDateTime
 from medsutil.ocproc2 import OCProc2Ontology, SingleElement
 from medsutil.ocproc2.util import Quality
 from medsutil.units import UnitConverter
+from nodb.base import parse_received_date
 from nodb.interface import LockType, NODBInstance
 from nodb.observations import (
     DataMode,
@@ -25,7 +26,7 @@ from nodb.observations import (
     NODBWorkingRecord,
     ObservationRelationshipType, SourceFileStatus,
 )
-from pipeman.programs.dedupe.dedupe import RelationshipAction
+from pipeman.programs.nodb.dedupe import RelationshipAction
 
 
 class CreationResultType(enum.Enum):
@@ -485,7 +486,8 @@ class NODBRecordManager:
                            source_name: str | None = None,
                            program_name: str | None = None,
                            source_file_identifier: str | None = None,
-                           last_modified_date: str | datetime.date | None = None) -> NODBSourceFile:
+                           source_file_version: int | None = None,
+                           last_modified_date: datetime.datetime | None = None) -> NODBSourceFile:
         source_file = NODBSourceFile.find_by_source_path(db, file_path)
         if source_file is None:
             source_file = NODBSourceFile(
@@ -496,13 +498,17 @@ class NODBRecordManager:
                 source_name=source_name or None,
                 program_name=program_name or None,
                 source_file_identifier=source_file_identifier or None,
+                source_file_version=source_file_version,
             )
-            if source_file_identifier:
-                version = 0
-                for sf in NODBSourceFile.find_by_identifier(db, source_file_identifier):
-                    if sf.source_file_version and sf.source_file_version > version:
-                        version = sf.source_file_version
-                source_file.source_file_version = version + 1
+            if source_file_identifier and source_file_version is None:
+                if last_modified_date is not None:
+                    source_file.source_file_version = int(last_modified_date.isoformat("%Y%m%d%H%M%S"))
+                else:
+                    version = 0
+                    for sf in NODBSourceFile.find_by_identifier(db, source_file_identifier):
+                        if sf.source_file_version and sf.source_file_version > version:
+                            version = sf.source_file_version
+                    source_file.source_file_version = version + 1
             db.insert_object(source_file)
             db.commit()
         return source_file
