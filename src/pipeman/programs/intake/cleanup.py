@@ -19,7 +19,7 @@ class DirectoryArchiveTask(ScheduledTask):
             **kwargs
         )
         self.set_defaults = {
-            "intake_directory": None,
+            "directory": None,
             "archive_directory": None,
             "max_file_age_seconds": 3600 * 24 * 7 * 26,
             "max_bundle_count": 10000,
@@ -31,7 +31,7 @@ class DirectoryArchiveTask(ScheduledTask):
         with self.get_handle(self.get_config("intake_directory", None), True) as directory:
             max_count = self.get_config("max_bundle_count", 10000)
             max_age = AwareDateTime.utcnow() - datetime.timedelta(self.get_config("max_file_age_seconds", 3600 * 24 * 7 * 26))
-            metadata = self.get_config("metadata", None)
+            metadata = self.get_config("metadata", {}) or {}
             storage_tier = self.get_config("storage_tier", None)
             if storage_tier is not None:
                 storage_tier = StorageTier(storage_tier)
@@ -72,7 +72,11 @@ class DirectoryArchiveTask(ScheduledTask):
                             for file in local_list:
                                 bundle.add(file)
                         remote = archive.child(local_bundle.name)
-                        remote.upload(local_bundle, storage_tier=storage_tier, metadata=metadata)
+                        file_metadata = {
+                            "Compression": "TAR_GZIP"
+                        }
+                        file_metadata.update(metadata)
+                        remote.upload(local_bundle, storage_tier=storage_tier, metadata=file_metadata)
                 for file in remove_list:
                     file.remove()
 
