@@ -1,20 +1,28 @@
-import pathlib
-
 import click
-import yaml
-import zrlog
 from autoinject import injector, auto
 
 from medsutil.storage import StorageController
 from medsutil.storage.interface import PathType
-from nodb import NODB
-from nodb.interface import NODBInstance
-from nodb.products import ProductDefinition
 
 
 @click.group()
 def storage():
     ...
+
+
+@storage.command()
+@click.argument("file")
+@click.argument("metadata_str")
+@injector.inject
+def set_metadata(file: str,
+                 metadata_str: str,
+                 storage_controller: StorageController = auto()):
+    metadata = {}
+    for piece in metadata_str.split(';'):
+        pieces = piece.split("=", maxsplit=1)
+        metadata[pieces[0]] = pieces[1]
+    with storage_controller.handle(file) as handle:
+        handle.set_metadata(metadata)
 
 
 @storage.command()
