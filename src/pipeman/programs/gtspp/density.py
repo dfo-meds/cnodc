@@ -4,7 +4,7 @@ from medsutil.ocproc2.util import RequiredQuality
 from pipeman.programs.qc.base import ProfileChecker
 
 
-class GTSPPDensityInversionTest(ProfileChecker):
+class GTSPPDensityInversionCheck(ProfileChecker):
     def __init__(self):
         super().__init__(
             test_protocol="gtspp",

@@ -267,7 +267,9 @@ class WorkflowController:
                     )
 
     def queue_step(self, payload: WorkflowPayload, db: interface.NODBInstance):
-        if payload.current_step_done:
+        if not payload.workflow_name:
+            payload.workflow_name = self.name
+        if payload.current_step_done or not payload.current_step:
             payload.current_step = self._get_next_step(payload.current_step)
         payload.current_step_done = False
         queue_info = self._get_step_info(payload.current_step)

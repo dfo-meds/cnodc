@@ -16,7 +16,7 @@ from medsutil.ocproc2.util import Quality, RequiredQuality
 from pipeman.programs.qc.base import DeepDiveChecker, review
 
 
-class NODBIntegrityChecker(DeepDiveChecker):
+class NODBIntegrityCheck(DeepDiveChecker):
     ontology: ocproc2.OCProc2Ontology = None
 
     VALID_GROUP_NAMES: t.ClassVar[dict[ElementType, tuple[str, ...]]] = {

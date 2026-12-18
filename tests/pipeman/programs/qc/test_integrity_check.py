@@ -6,7 +6,7 @@ import sys
 from medsutil import ocproc2
 from medsutil.ocproc2 import MultiElement, SingleElement
 from medsutil.ocproc2.refs import ElementType
-from pipeman.programs.qc.integrity import NODBIntegrityChecker
+from pipeman.programs.nodb.integrity import NODBIntegrityCheck
 from tests.helpers.base_test_case import sub_tests
 from tests.helpers.qc_check_base import QCCheckerTestCase
 
@@ -784,28 +784,28 @@ INVALID_MULTIVALUE_ELEMENTS.extend(
 
 class TestIntegrityCheck(QCCheckerTestCase):
     def test_missing_units_fail(self):
-        x = NODBIntegrityChecker()
+        x = NODBIntegrityCheck()
         element = SingleElement(1)
         with self.assertFailsQC():
             x.element_compatible_units_check(element, preferred_units="m")
 
     @sub_tests(COMPATIBLE_UNITS, INCOMPATIBLE_UNITS)
     def test_compatible_units(self, unit_a, unit_b):
-        x = NODBIntegrityChecker()
+        x = NODBIntegrityCheck()
         ref = SingleElement(1, Units=unit_a)
         with self.assertPassesQC():
             x.element_compatible_units_check(ref, preferred_units=unit_b)
 
     @sub_tests(GOOD_DATA_TYPES_EXPANDED, BAD_DATA_TYPES_EXPANDED)
     def test_data_type_check(self, data_type, option):
-        x = NODBIntegrityChecker()
+        x = NODBIntegrityCheck()
         element = SingleElement(option)
         with self.assertPassesQC():
             x.element_data_type_check(element, data_type)
 
     @sub_tests(VALID_RANGE_CHECKS, INVALID_RANGE_CHECKS)
     def test_valid_range_check(self, value, value_units, min_value, max_value, units):
-        x = NODBIntegrityChecker()
+        x = NODBIntegrityCheck()
         element = SingleElement(value, Units=value_units)
         with self.assertPassesQC():
             x.element_valid_range_check(
@@ -814,7 +814,7 @@ class TestIntegrityCheck(QCCheckerTestCase):
 
     @sub_tests(GOOD_ALLOWED_CHECKS, BAD_ALLOWED_CHECKS)
     def test_valid_range_allowed_values_check(self, value, allowed_values, dtype):
-        x = NODBIntegrityChecker()
+        x = NODBIntegrityCheck()
         with self.assertPassesQC():
             element = SingleElement(value)
             x.element_valid_range_check(
@@ -823,13 +823,13 @@ class TestIntegrityCheck(QCCheckerTestCase):
 
     @sub_tests(GOOD_RS_TYPES, BAD_RS_TYPES)
     def test_recordset_types(self, rs_type: str):
-        x = NODBIntegrityChecker()
+        x = NODBIntegrityCheck()
         with self.assertPassesQC():
             x.recordset_valid_type_check(rs_type)
 
     @sub_tests(RS_GOOD_COORDINATES, RS_BAD_COORDINATES)
     def test_recordset_coordinates(self, rs_type, coordinates):
-        x = NODBIntegrityChecker()
+        x = NODBIntegrityCheck()
         r = ocproc2.BaseRecord()
         r.coordinates.update(coordinates)
         with self.assertPassesQC():
@@ -837,12 +837,12 @@ class TestIntegrityCheck(QCCheckerTestCase):
 
     @sub_tests(VALID_ELEMENTS, INVALID_ELEMENTS)
     def test_element_name_and_group(self, element_type: ElementType, element_name: str):
-        x = NODBIntegrityChecker()
+        x = NODBIntegrityCheck()
         with self.assertPassesQC():
             x.element_exists_and_proper_group_check(element_name, element_type)
 
     @sub_tests(VALID_MULTIVALUE_ELEMENTS, INVALID_MULTIVALUE_ELEMENTS)
     def test_multivalue(self, element_name: str, element: MultiElement):
-        x = NODBIntegrityChecker()
+        x = NODBIntegrityCheck()
         with self.assertPassesQC():
             x.multi_element_verify_allowed_and_present(element, element_name)

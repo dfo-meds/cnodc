@@ -4,7 +4,7 @@ from medsutil.ocproc2.util import Quality, RequiredQuality
 from pipeman.programs.qc.base import ProfileChecker
 
 
-class GTSPPIncreasingDepthTest(ProfileChecker):
+class GTSPPIncreasingDepthCheck(ProfileChecker):
     def __init__(self):
         super().__init__(
             test_protocol="gtspp",

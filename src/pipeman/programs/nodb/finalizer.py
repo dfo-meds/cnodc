@@ -61,6 +61,7 @@ class NODBFinalizeWorker(WorkflowWorker):
                             "current_date": result.received_date.isoformat(),
                             "others": result.merge_with,
                             "workflow_name": payload.workflow_name,
+                            "current_step": payload.current_step,
                         },
                         correlation_id=payload.correlation_id,
                         tag=payload.tag,

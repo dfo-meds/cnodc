@@ -6,7 +6,7 @@ from nodb.interface import NODB
 from pipeman.programs.qc.base import DeepDiveChecker
 
 
-class GTSPPMandatoryManualReviewTest(DeepDiveChecker):
+class GTSPPMandatoryManualReviewCheck(DeepDiveChecker):
     nodb: NODB = None
 
     @injector.construct

@@ -10,7 +10,7 @@ from nodb.interface import LockType
 from nodb.observations import DataMode, NODBSourceFile, SourceFileStatus
 from pipeman.exceptions import CNODCError
 from pipeman.processing.payload_worker import WorkflowWorker
-from pipeman.processing.payloads import FilePayload, SourceFilePayload, WorkflowPayload
+from pipeman.processing.payloads import FilePayload, SourceFilePayload, WorkflowPayload, MergedFilePayload
 from pipeman.processing.queue_worker import QueueItemResult
 from pipeman.programs.nodb.record_manager import CreationResultType, NODBRecordManager
 
@@ -184,6 +184,9 @@ class NODBDecodeLoadWorker(WorkflowWorker):
 
     def _fetch_source_file(self, payload: WorkflowPayload) -> NODBSourceFile:
         if isinstance(payload, FilePayload):
+            sfv = payload.get_metadata("source-file-version", None)
+            if sfv is not None:
+                sfv = int(sfv)
             return NODBRecordManager.ensure_source_file(
                 self.db,
                 payload.file_path,
@@ -191,6 +194,7 @@ class NODBDecodeLoadWorker(WorkflowWorker):
                 payload.get_metadata("source-name", ""),
                 payload.get_metadata("program-name", ""),
                 payload.get_metadata("source-file-identifier", ""),
+                sfv,
                 last_modified_date=payload.last_modified_date,
             )
         elif isinstance(payload, SourceFilePayload):
@@ -226,12 +230,10 @@ class NODBDecodeLoadWorker(WorkflowWorker):
                         record.metadata["CNODCDataMode"] = dm.value
                     if record.metadata.get("CNODCQualityFlags", default=None) is None:
                         record.metadata["CNODCQualityFlags"] = qf
-                    record.metadata["CNODCSourceFileIdentifier"] = (
-                        source_file.source_file_identifier
-                    )
-                    record.metadata["CNODCSourceFileVersion"] = (
-                        source_file.source_file_version
-                    )
+                    if source_file.source_file_version and not record.metadata.best("CNODCVersion", default=None):
+                        record.metadata["CNODCVersion"] = (
+                            source_file.source_file_version
+                        )
                     self.before_record(source_file, record)
                     record_result = self._create_nodb_record(
                         rm,

@@ -11,7 +11,7 @@ from pipeman.programs.bathymetry.glb import GreatLakesBathymetry
 from pipeman.programs.qc.base import DeepDiveChecker
 
 
-class GTSPPBathymetryTest(DeepDiveChecker):
+class GTSPPBathymetryCheck(DeepDiveChecker):
     config: ApplicationConfig = None
 
     @injector.construct

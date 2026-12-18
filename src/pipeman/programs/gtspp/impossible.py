@@ -3,7 +3,7 @@ import pathlib
 from pipeman.programs.qc.references import ReferenceRangeChecker
 
 
-class GTSPPParameterRangeTest(ReferenceRangeChecker):
+class GTSPPParameterRangeCheck(ReferenceRangeChecker):
     def __init__(self):
         super().__init__(
             pathlib.Path(__file__).parent.absolute().resolve()

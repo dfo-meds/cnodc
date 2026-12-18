@@ -115,7 +115,7 @@ class SpikeReference:
         return None, None, None
 
 
-class GTSPPSpikeGradientTest(ProfileChecker):
+class GTSPPSpikeGradientCheck(ProfileChecker):
     def __init__(
         self,
         spike_file: str | pathlib.Path,

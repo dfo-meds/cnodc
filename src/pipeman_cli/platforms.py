@@ -7,7 +7,7 @@ def platforms(): ...
 
 @platforms.command
 def download():
-    from pipeman.programs.platforms.worker import all_code_downloads
+    from pipeman.programs.platforms.workers import all_code_downloads
 
     for f in all_code_downloads:
         f()

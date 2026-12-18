@@ -5,7 +5,7 @@ from medsutil.ocproc2.refs import ChildRecordRef, RecordSetRef, SingleElementRef
 from pipeman.programs.qc.base import ProfileChecker
 
 
-class GTSPPTemperatureInversionTest(ProfileChecker):
+class GTSPPTemperatureInversionCheck(ProfileChecker):
     TRACK_COORDINATES = True
 
     def __init__(self):

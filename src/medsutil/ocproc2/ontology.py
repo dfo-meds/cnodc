@@ -16,6 +16,7 @@ CNODC_PREF_UNIT = f"{CNODC_PREFIX}preferredUnit"
 CNODC_DATA_TYPE = f"{CNODC_PREFIX}dataType"
 CNODC_GROUP = f"{CNODC_PREFIX}elementGroup"
 CNODC_ALLOW_MULTI = f"{CNODC_PREFIX}allowMulti"
+CNODC_MERGE = f"{CNODC_PREFIX}mergeMethod"
 CNODC_MIN = f"{CNODC_PREFIX}minValue"
 CNODC_MAX = f"{CNODC_PREFIX}maxValue"
 CNODC_ALLOW = f"{CNODC_PREFIX}allowedValue"
@@ -58,14 +59,14 @@ class _BaseInfo:
             self._label, lang, default if default is not None else self._default_label()
         )
 
-    def set_label(self, label: LiteralValue):
+    def set_label(self, label: rdflib.Node | set[rdflib.Node]):
         for lang, value in _BaseInfo.build_all_from_multilingual(label):
             self._label[lang] = value
 
     def documentation(self, lang: str = "en", default="") -> str:
         return _BaseInfo._get_language_attribute(self._documentation, lang, default)
 
-    def set_documentation(self, doc: LiteralValue):
+    def set_documentation(self, doc: rdflib.Node | set[rdflib.Node]):
         for lang, value in _BaseInfo.build_all_from_multilingual(doc):
             self._documentation[lang] = value
 
@@ -82,49 +83,62 @@ class _BaseInfo:
 
     @staticmethod
     def build_all_from_multilingual(
-        literal: LiteralValue,
+        literal: rdflib.Node | set[rdflib.Node],
     ) -> t.Iterable[tuple[str, str]]:
         if isinstance(literal, set):
             for lit in literal:
-                yield (lit.language or "und"), _BaseInfo.unquote(lit.value)
+                yield _BaseInfo._build_one_from_multilingual(lit)
         else:
-            yield literal.language or "und", _BaseInfo.unquote(literal.value)
+            yield _BaseInfo._build_one_from_multilingual(literal)
 
     @staticmethod
-    def build_one_from_ref(ref_value: ReferenceValue) -> str:
+    def _build_one_from_multilingual(node: rdflib.Node) -> tuple[str, str]:
+        if isinstance(node, rdflib.term.Literal):
+            return node.language or "und", _BaseInfo.unquote(node.value)
+        raise TypeError("Invalid node type for multilingual field")
+
+    @staticmethod
+    def build_one_from_ref(ref_value: rdflib.Node | set[rdflib.Node]) -> str:
         if isinstance(ref_value, set):
-            return _BaseInfo._remove_prefix(
+            return _BaseInfo._build_one_from_ref(
                 next(iter(ref_value))
             )  # pragma: no coverage (this is unused usually unless there's a major issue)
         else:
-            return _BaseInfo._remove_prefix(ref_value)
+            return _BaseInfo._build_one_from_ref(ref_value)
 
     @staticmethod
-    def build_all_from_ref(ref_value: ReferenceValue) -> t.Iterable[str]:
+    def build_all_from_ref(ref_value: rdflib.Node | set[rdflib.Node]) -> t.Iterable[str]:
         if isinstance(ref_value, set):
             for x in ref_value:
-                yield _BaseInfo._remove_prefix(x)
+                yield _BaseInfo._build_one_from_ref(x)
         else:
-            yield _BaseInfo._remove_prefix(ref_value)
+            yield _BaseInfo._build_one_from_ref(ref_value)
 
     @staticmethod
-    def build_one_from_literal(ref_value: LiteralValue) -> str | int | float:
+    def build_one_from_literal(ref_value: rdflib.Node | set[rdflib.Node]) -> str | int | float:
         if isinstance(ref_value, set):
-            return _BaseInfo.unquote(
-                next(iter(ref_value)).value
+            return _BaseInfo._build_one_from_literal(
+                next(iter(ref_value))
             )  # pragma: no coverage (this is unused usually unless there's a major issue)
         else:
-            return _BaseInfo.unquote(ref_value.value)
+            return _BaseInfo._build_one_from_literal(ref_value)
 
     @staticmethod
     def build_all_from_literal(
-        ref_value: LiteralValue,
+        ref_value: rdflib.Node | set[rdflib.Node],
     ) -> t.Iterable[str | int | float]:
         if isinstance(ref_value, set):
             for x in ref_value:
-                yield _BaseInfo.unquote(x.value)
+                yield _BaseInfo._build_one_from_literal(x)
         else:
-            yield _BaseInfo.unquote(ref_value.value)
+            yield _BaseInfo._build_one_from_literal(ref_value)
+
+    @staticmethod
+    def _build_one_from_literal(x: rdflib.Node):
+        if isinstance(x, rdflib.Literal):
+            return _BaseInfo.unquote(x.value)
+        else:
+            raise TypeError("Invalid type for literal")
 
     @staticmethod
     def unquote(x):
@@ -132,20 +146,12 @@ class _BaseInfo:
             return urllib.parse.unquote(x)
         return x
 
-    @t.overload
     @staticmethod
-    def _remove_prefix(x: str) -> str: ...
-
-    @t.overload
-    @staticmethod
-    def _remove_prefix(x: None) -> None: ...
-
-    @staticmethod
-    def _remove_prefix(x: str | None) -> str | None:
-        if x is None:
-            return x  # pragma: no coverage (this is unused usually unless there's a major issue)
+    def _build_one_from_ref(x: rdflib.Node) -> str:
+        if isinstance(x, rdflib.URIRef):
+            return x.value if "#" not in x.value else x.value[x.value.rfind("#") + 1 :]
         else:
-            return x if "#" not in x else x[x.rfind("#") + 1 :]
+            raise TypeError("Invalid type for ref")
 
 
 class OCProc2ChildRecordTypeInfo(_BaseInfo):
@@ -155,7 +161,7 @@ class OCProc2ChildRecordTypeInfo(_BaseInfo):
         self.coordinates: list[set[str]] = []
         super().__init__(name)
 
-    def update_coordinates(self, coords: LiteralValue):
+    def update_coordinates(self, coords: rdflib.Node | set[rdflib.Node]):
         for x in self.build_all_from_literal(coords):
             if isinstance(x, str):
                 self.coordinates.append(set(x.split("|")))
@@ -178,6 +184,7 @@ class OCProc2ElementInfo(_BaseInfo):
         "min_value",
         "name",
         "preferred_unit",
+        "merge_method"
     )
 
     def __init__(
@@ -193,6 +200,7 @@ class OCProc2ElementInfo(_BaseInfo):
         ioos_category: str | None = None,
         essential_ocean_variables: set[str] | None = None,
         ignore_for_dedupe: bool = False,
+        merge_method: str | None = None
     ):
         self.group_name: str | None = groups
         self.preferred_unit = preferred_unit
@@ -204,43 +212,47 @@ class OCProc2ElementInfo(_BaseInfo):
         self.allowed_values = allowed_values or None
         self.ioos_category = ioos_category or None
         self.essential_ocean_vars = essential_ocean_variables or set()
+        self.merge_method = merge_method
         super().__init__(name)
 
-    def set_ioos_category(self, ioos_category: ReferenceValue):
+    def set_merge_method(self, merge_method: rdflib.Node | set[rdflib.Node]):
+        self.merge_method = _BaseInfo.build_one_from_literal(merge_method)
+
+    def set_ioos_category(self, ioos_category: rdflib.Node | set[rdflib.Node]):
         self.ioos_category = _BaseInfo.build_one_from_ref(ioos_category)
 
-    def update_essential_ocean_vars(self, ocean_var: ReferenceValue):
+    def update_essential_ocean_vars(self, ocean_var: rdflib.Node | set[rdflib.Node]):
         self.essential_ocean_vars.update(_BaseInfo.build_all_from_ref(ocean_var))
 
-    def set_ignore_for_dedupe(self, ignore_for_dedupe: LiteralValue):
+    def set_ignore_for_dedupe(self, ignore_for_dedupe: rdflib.Node | set[rdflib.Node]):
         self.ignore_for_dedupe = (
             _BaseInfo.build_one_from_literal(ignore_for_dedupe) == "True"
         )
 
-    def set_preferred_unit(self, unit: LiteralValue):
+    def set_preferred_unit(self, unit: rdflib.Node | set[rdflib.Node]):
         self.preferred_unit = _BaseInfo.build_one_from_literal(unit)
 
-    def set_data_type(self, data_type: ReferenceValue):
+    def set_data_type(self, data_type: rdflib.Node | set[rdflib.Node]):
         self.data_type = _BaseInfo.build_one_from_ref(data_type)
 
-    def set_allowed_group(self, group: LiteralValue):
+    def set_allowed_group(self, group: rdflib.Node | set[rdflib.Node]):
         self.group_name = str(_BaseInfo.build_one_from_literal(group))
 
-    def update_allowed_values(self, avs: LiteralValue):
+    def update_allowed_values(self, avs: rdflib.Node | set[rdflib.Node]):
         if self.allowed_values is None:
             self.allowed_values = set()
         self.allowed_values.update(_BaseInfo.build_all_from_literal(avs))
 
-    def set_allow_multi(self, allow_multi: LiteralValue):
+    def set_allow_multi(self, allow_multi: rdflib.Node | set[rdflib.Node]):
         self.allow_many = (
             str(_BaseInfo.build_one_from_literal(allow_multi)).lower().strip()
             != "false"
         )
 
-    def set_min_value(self, min_value: LiteralValue):
+    def set_min_value(self, min_value: rdflib.Node | set[rdflib.Node]):
         self.min_value = _BaseInfo.build_one_from_literal(min_value)
 
-    def set_max_value(self, max_value: LiteralValue):
+    def set_max_value(self, max_value: rdflib.Node | set[rdflib.Node]):
         self.max_value = _BaseInfo.build_one_from_literal(max_value)
 
 
@@ -258,31 +270,32 @@ class OCProc2Ontology:
             self._onto_files.append(vocab_dir / "ioos.ttl")
             self._onto_files.append(vocab_dir / "cnodc.ttl")
             self._onto_files.append(vocab_dir / "rstypes.ttl")
-        self._parameters: dict[str, OCProc2ElementInfo] | None = None
-        self._recordset_types: dict[str, OCProc2ChildRecordTypeInfo] | None = None
+        self._loaded: bool = False
+        self._parameters: dict[str, OCProc2ElementInfo] = {}
+        self._recordset_types: dict[str, OCProc2ChildRecordTypeInfo] = {}
         self._load_lock = threading.Lock()
         self._load_graph()
 
     def _load_graph(self):
-        if self._parameters is None:
+        if not self._loaded:
             with self._load_lock:
-                if self._parameters is None:
+                if not self._loaded:
                     import rdflib
-
                     self._parameters = {}
                     self._recordset_types = {}
                     graph = rdflib.Graph()
                     for f in self._onto_files:
                         graph.parse(str(f))
-                    graph_dict: dict[str, dict] = {}
+                    graph_dict: dict[str, dict[str, rdflib.Node | set[rdflib.Node]]] = {}
                     for a, b, c in graph:
                         a = str(a)
                         b = str(b)
                         if a not in graph_dict:
                             graph_dict[a] = {}
                         if b in graph_dict[a]:
-                            if isinstance(graph_dict[a][b], str):
-                                graph_dict[a][b] = {graph_dict[a][b]}
+                            existing = graph_dict[a][b]
+                            if isinstance(existing, rdflib.Node):
+                                graph_dict[a][b] = {existing}
                             graph_dict[a][b].add(c)
                         else:
                             graph_dict[a][b] = c
@@ -313,6 +326,10 @@ class OCProc2Ontology:
                             if CNODC_ALLOW_MULTI in value:
                                 self._parameters[e_name].set_allow_multi(
                                     value[CNODC_ALLOW_MULTI]
+                                )
+                            if CNODC_MERGE in value:
+                                self._parameters[e_name].set_merge_method(
+                                    value[CNODC_MERGE]
                                 )
                             if CNODC_MIN in value:
                                 self._parameters[e_name].set_min_value(value[CNODC_MIN])
@@ -351,6 +368,7 @@ class OCProc2Ontology:
                                 self._recordset_types[e_name].update_coordinates(
                                     value[CNODC_COORDINATE]
                                 )
+                    self._loaded = True
 
     def recordset_info(
         self, recordset_type_name: str
@@ -362,9 +380,8 @@ class OCProc2Ontology:
     def recordset_exists(self, recordset_type: str) -> bool:
         return recordset_type in self._recordset_types
 
-    def coordinates(self, recordset_type: str) -> set | None:
+    def coordinates(self, recordset_type: str) -> list[set[str]] | None:
         if recordset_type in self._recordset_types:
-            # todo, this is wrong type
             return self._recordset_types[recordset_type].coordinates or None
         return None
 
@@ -395,6 +412,10 @@ class OCProc2Ontology:
 
     def exists(self, element_name: str) -> bool:
         return element_name in self._parameters
+
+    def merge_method(self, element_name: str) -> str | None:
+        if element_name in self._parameters:
+            return self._parameters[element_name].merge_method
 
     def min_value(self, element_name: str) -> float | int | None:
         if element_name in self._parameters:

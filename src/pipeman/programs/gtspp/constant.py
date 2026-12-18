@@ -8,7 +8,7 @@ from medsutil.ocproc2.util import Quality
 from pipeman.programs.qc.base import ProfileChecker
 
 
-class GTSPPConstantTest(ProfileChecker):
+class GTSPPConstantCheck(ProfileChecker):
     def __init__(self, **kwargs):
         super().__init__(
             test_protocol="gtspp",

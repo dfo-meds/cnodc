@@ -2,7 +2,7 @@ import math
 import typing as t
 import uuid
 
-from autoinject import injector
+from autoinject import injector, auto
 
 from medsutil.awaretime import AwareDateTime
 from medsutil.exceptions import CodedError
@@ -13,7 +13,7 @@ from medsutil.ocproc2 import (
     ElementMap,
     MultiElement,
     ParentRecord,
-    SingleElement,
+    SingleElement, OCProc2Ontology,
 )
 from medsutil.ocproc2.codecs import OCProc2JsonCodec
 from medsutil.ocproc2.history import ActionType
@@ -32,12 +32,48 @@ from medsutil.ocproc2.util import (
 from medsutil.storage import FilePath, StorageController, StorageTier
 from nodb.observations import NODBObservation, NODBObservationData
 from nodb.queue import NODBQueueItem
-from pipeman.processing.payloads import MergedFilePayload
+from pipeman.processing.payload_worker import PayloadWorker, WorkflowWorker
+from pipeman.processing.payloads import MergedFilePayload, WorkflowPayload
 from pipeman.processing.queue_worker import QueueItemResult, QueueWorker
 
 
 class MergeError(CodedError):
     CODE_SPACE = "NODB-MERGE"
+
+
+class NODBDuplicateTransferWorker(PayloadWorker):
+
+    def __init__(self, **kwargs):
+        super().__init__(process_name="nodb_merge_transfer", process_version="1.0", require_type=MergedFilePayload, **kwargs)
+        self.set_defaults({
+            "queue_name": "nodb_merge_transfer",
+            "complete_merge_workflow": "nodb_merge",
+        })
+
+    def process_payload(self, payload: MergedFilePayload) -> QueueItemResult | None:
+        workflow = self.get_workflow(self.get_config("complete_merge_workflow", "nodb_merge"))
+        workflow.queue_step(payload, self.db)
+
+
+
+class NODBDuplicateResumeWorker(WorkflowWorker):
+
+    def __init__(self, **kwargs):
+        super().__init__(process_name="nodb_merge_resume", process_version="1.0")
+        self.set_defaults({
+            "queue_name": "nodb_resume_from_merge",
+            "next_queue": "workflow_continue",
+        })
+
+    def process_payload(self, payload: WorkflowPayload) -> QueueItemResult | None:
+        old_workflow = payload.get_metadata("resume-workflow-name", default=None)
+        old_step = payload.get_metadata("resume-current-step", default=None)
+        workflow = self.get_workflow(old_workflow)
+        payload.workflow_name = old_workflow
+        payload.current_step = old_step
+        payload.current_step_done = True
+        workflow.queue_step(payload, self.db)
+        self.prevent_default_progression()
 
 
 class NODBDuplicateMergeWorker(QueueWorker):
@@ -50,7 +86,7 @@ class NODBDuplicateMergeWorker(QueueWorker):
             {
                 "queue_name": "nodb_merge",
                 "review_queue": "nodb_merge_review",
-                "finish_queue": "workflow_continue",
+                "finish_queue": "nodb_merge_transfer",
                 "error_queue": "nodb_merge_errors",
                 "merge_directory": None,
                 "review_all": False,
@@ -61,7 +97,7 @@ class NODBDuplicateMergeWorker(QueueWorker):
                     "Program": "MERGE",
                     "Dataset": "MERGED_FILES",
                     "CostUnit": "CNODC",
-                    "Compression": "GZIP",
+                    "Compression": "NONE",
                 }
             }
         )
@@ -87,6 +123,7 @@ class NODBDuplicateMergeWorker(QueueWorker):
             str(item.data["current_uuid"]),
             str(item.data["current_date"]),
             str(item.data["workflow_name"]),
+            str(item.data["current_step"]),
             list(item.data["others"]),
             item,
         )
@@ -96,6 +133,7 @@ class NODBDuplicateMergeWorker(QueueWorker):
         current_uuid: str,
         current_date: str,
         workflow_name: str,
+        current_step: str,
         others: list[tuple[str, str]],
         item: NODBQueueItem,
     ):
@@ -137,8 +175,6 @@ class NODBDuplicateMergeWorker(QueueWorker):
                     f"{now_.year}{now_.month}{now_.day}_{uuid.uuid4()}"
                 )
 
-
-
             file_handle.upload(json_codec.encode_records([new_record]), metadata=self.get_config("metadata", None), storage_tier=tier)
 
             sf = obs_datas_to_merge[0].find_source_file(self.db)
@@ -155,9 +191,10 @@ class NODBDuplicateMergeWorker(QueueWorker):
                 {
                     "source-name": sf.source_name if sf is not None else "",
                     "program-name": sf.program_name if sf is not None else "",
+                    "resume-workflow-name": workflow_name,
+                    "resume-current-step": current_step,
                 }
             )
-            payload.workflow_name = workflow_name
 
             if should_review:
                 payload.set_metadata("error-mode", "merge")
@@ -183,6 +220,10 @@ class NODBDuplicateMergeWorker(QueueWorker):
 
 
 class ObservationDataMerger:
+
+    ontology: OCProc2Ontology = auto()
+
+    @injector.construct
     def __init__(self, items: list[NODBObservationData], review_all: bool = False):
         self._is_reviewable: bool = review_all
         self._items: list[NODBObservationData] = items
@@ -221,11 +262,18 @@ class ObservationDataMerger:
                 *(ref.parameter_ref(p_key) for ref in refs),
             )
         for m_key in m_keys:
-            self._merge_element(
-                new_ref.record.metadata,
-                m_key,
-                *(ref.metadata_ref(m_key) for ref in refs),
-            )
+            if m_key == "CNODCVersion":
+                self._merge_element_with_max(
+                    new_ref.record.metadata,
+                    m_key,
+                    *(ref.metadata_ref(m_key) for ref in refs),
+                )
+            else:
+                self._merge_element(
+                    new_ref.record.metadata,
+                    m_key,
+                    *(ref.metadata_ref(m_key) for ref in refs),
+                )
         for c_key in c_keys:
             self._merge_element(
                 new_ref.record.coordinates,
@@ -288,14 +336,37 @@ class ObservationDataMerger:
         if len(new_ref.recordset.records) > max_len_records:
             self._is_reviewable = True
 
+    def _merge_element_with_max(self, em: ElementMap, key: str, *refs: ElementRef | None):
+        values = [x.element.to_float() for x in refs if x is not None and not x.element.is_empty()]
+        if len(values) > 0:
+            em[key] = max(values)
+
     def _merge_element(self, em: ElementMap, key: str, *refs: ElementRef | None):
-        non_none = [x for x in refs if x is not None]
+        merge_method = self.ontology.merge_method(key)
+        if merge_method == "omit":
+            return
+        non_none = [x.element for x in refs if x is not None]
         if len(non_none) == 0:
             ...
         elif len(non_none) == 1:
-            em[key] = non_none[0].element
+            em[key] = non_none[0]
         else:
-            em[key] = self._assess_better(*(x.element for x in non_none))
+            if merge_method == "max":
+                em[key] = self._find_greatest(non_none)
+            else:
+                em[key] = self._assess_better_default(non_none)
+
+    def _find_greatest(self, elements: list[AbstractElement]) -> SingleElement | None:
+        greatest: SingleElement | None = None
+        for outer_element in elements:
+            for element in outer_element.all_values():
+                if greatest is None:
+                    greatest = element
+                    continue
+                new_value = element.to_float(units=greatest.units())
+                if new_value > greatest.to_float():
+                    greatest = element
+        return greatest
 
     def pair_up_records(
         self, *record_refs: list[RecordRef]
@@ -312,7 +383,7 @@ class ObservationDataMerger:
     ) -> t.Iterable[tuple[tuple[SingleElement | None, float | None], ...]]:
         yield from pair_up_single_elements(*elements)
 
-    def _assess_better(self, *elements: AbstractElement) -> AbstractElement:
+    def _assess_better_default(self, elements: list[AbstractElement]) -> AbstractElement:
         new_elements = []
         max_len = max(
             [len([y for y in x.all_values() if not y.is_empty()]) for x in elements]

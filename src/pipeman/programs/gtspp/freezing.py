@@ -11,7 +11,7 @@ from pipeman.programs.qc.base import (
 )
 
 
-class GTSPPFreezingPointTest(DeepDiveChecker):
+class GTSPPFreezingPointCheck(DeepDiveChecker):
     TRACK_COORDINATES = True
 
     def __init__(self, aggressive_mode: bool = False):

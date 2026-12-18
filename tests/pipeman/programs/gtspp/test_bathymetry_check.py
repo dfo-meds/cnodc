@@ -1,5 +1,5 @@
 from medsutil.ocproc2 import SingleElement
-from pipeman.programs.gtspp.bathymetry import GTSPPBathymetryTest
+from pipeman.programs.gtspp.bathymetry import GTSPPBathymetryCheck
 from tests.helpers.base_test_case import sub_tests
 from tests.helpers.mock_bathymetry import MockBathymetryModel
 from tests.helpers.qc_check_base import QCCheckerTestCase
@@ -8,7 +8,7 @@ from tests.helpers.qc_check_base import QCCheckerTestCase
 class TestGTSPPBathymetryCheck(QCCheckerTestCase):
     @classmethod
     def setUpClass(cls):
-        cls.bathymetry_check = GTSPPBathymetryTest(
+        cls.bathymetry_check = GTSPPBathymetryCheck(
             _bathymetry_models=[("test", MockBathymetryModel())]
         )
 

@@ -1,5 +1,5 @@
 from medsutil.ocproc2 import MultiElement, ParentRecord, QCResult, SingleElement
-from pipeman.programs.qc.platform import NODBPlatformCheck
+from pipeman.programs.nodb.platform import NODBPlatformCheck
 from tests.helpers.base_test_case import sub_tests
 from tests.helpers.mock_station_db import TestStationDatabase
 from tests.helpers.qc_check_base import QCCheckerTestCase

@@ -91,15 +91,22 @@ def map_data_type(dtype: str):
         raise ValueError(f"Invalid data type {dtype}")
 
 
-def read_lines_csv(file_path, header0: str) -> t.Iterable[tuple]:
+def read_lines_csv(file_path, header0: str) -> t.Generator[dict]:
     with open(file_path, "r", encoding="utf-8-sig") as h:
+        header = None
         reader = csv.reader(h)
         for row in reader:
             if not row:
                 continue
             if row[0] == header0:
+                header = row
                 continue
-            yield row
+            if not header:
+                raise ValueError("Missing header row")
+            yield {
+                header[idx]: row[idx]
+                for idx in range(0, min(len(header), len(row)))
+            }
 
 
 def sanitize(s):
@@ -112,12 +119,13 @@ for file in os.scandir(DIR / "data" / "mappings"):
     # Only look at CSV files
     if file.name.endswith(".csv"):
         for row in read_lines_csv(file.path, "Element Short Name"):
-            element_name, match_type, vocab_name, code = row
+            element_name = row.get("Element Short Name")
+            vocab_name = row.get("Vocabulary")
             if element_name not in maps:
                 maps[element_name] = {}
             if vocab_name not in maps[element_name]:
                 maps[element_name][vocab_name] = []
-            maps[element_name][vocab_name].append((match_type, code))
+            maps[element_name][vocab_name].append((row.get("Type"), row.get("Code")))
 
 
 with tempfile.TemporaryDirectory() as temp_dir:
@@ -140,16 +148,16 @@ with tempfile.TemporaryDirectory() as temp_dir:
         for row in read_lines_csv(DIR / "data" / "ioos_categories.csv", "Short Name"):
             output.write("\n")
             # Concept name
-            output.write(f"ioos:{sanitize(row[0])} rdf:type skos:Concept ;\n")
+            output.write(f"ioos:{sanitize(row.get("Short Name"))} rdf:type skos:Concept ;\n")
             # English & French labels
-            output.write(f'  skos:prefLabel "{row[1]}"@en ;\n')
-            if row[3]:
-                output.write(f'  skos:prefLabel "{row[3]}"@fr ;\n')
+            output.write(f'  skos:prefLabel "{row.get("English Name")}"@en ;\n')
+            if row.get("French Name", ""):
+                output.write(f'  skos:prefLabel "{row.get("French Name")}"@fr ;\n')
             # Additional documentation
-            if row[2]:
-                output.write(f'  skos:documentation "{row[2]}"@en ;\n')
-            if row[4]:
-                output.write(f'  skos:documentation "{row[4]}"@fr ;\n')
+            if row.get("English Description"):
+                output.write(f'  skos:documentation "{row.get("English Description")}"@en ;\n')
+            if row.get("French Description"):
+                output.write(f'  skos:documentation "{row.get("French Description")}"@fr ;\n')
             # Add it to the scheme
             output.write("  skos:inScheme ioos:ioos_categories .\n")
 
@@ -165,16 +173,16 @@ with tempfile.TemporaryDirectory() as temp_dir:
         for row in read_lines_csv(DIR / "data" / "cioos_eovs.csv", "Short Name"):
             output.write("\n")
             # Concept name
-            output.write(f"eov:{sanitize(row[0])} rdf:type skos:Concept ;\n")
+            output.write(f"eov:{sanitize(row.get("Short Name"))} rdf:type skos:Concept ;\n")
             # English & French labels
-            output.write(f'  skos:prefLabel "{row[1]}"@en ;\n')
-            if row[2]:
-                output.write(f'  skos:prefLabel "{row[2]}"@fr ;\n')
+            output.write(f'  skos:prefLabel "{row.get("English Name")}"@en ;\n')
+            if row.get("French Name", ""):
+                output.write(f'  skos:prefLabel "{row.get("French Name")}"@fr ;\n')
             # Additional documentation
-            if row[3]:
-                output.write(f'  skos:documentation "{row[3]}"@en ;\n')
-            if row[4]:
-                output.write(f'  skos:documentation "{row[4]}"@fr ;\n')
+            if row.get("English Description", ""):
+                output.write(f'  skos:documentation "{row.get("English Description")}"@en ;\n')
+            if row.get("French Description", ""):
+                output.write(f'  skos:documentation "{row.get("French Description")}"@fr ;\n')
             # Add it to the scheme
             output.write("  skos:inScheme eov:essentialOceanVariables .\n")
 
@@ -198,17 +206,16 @@ with tempfile.TemporaryDirectory() as temp_dir:
         for row in read_lines_csv(DIR / "data" / "rs_types.csv", "Short Name"):
             output.write("\n")
             # element name
-            output.write(f"rstypes:{sanitize(row[0])}  rdf:type skos:Concept ;\n")
+            output.write(f"rstypes:{sanitize(row.get("Short Name"))}  rdf:type skos:Concept ;\n")
             # labels
-            if row[1]:
-                output.write(f'  skos:prefLabel "{row[1]}"@en ;\n')
-            if row[2]:
-                output.write(f'  skos:prefLabel "{row[2]}"@fr ;\n')
+            output.write(f'  skos:prefLabel "{row.get("English Label")}"@en ;\n')
+            if row.get("French Label", ""):
+                output.write(f'  skos:prefLabel "{row.get("French Label")}"@fr ;\n')
             # if present, at least one from each group of coordinates is required for it to make sense.
-            if row[3]:
+            if row.get("Required Coordinate", ""):
                 output.writelines(
                     f'  rstypes:requireCoordinate "{sanitize(coordinate_name)}" ;\n'
-                    for coordinate_name in row[3].split("+")
+                    for coordinate_name in row.get("Required Coordinate", "").split("+")
                 )
             # scheme
             output.write("  skos:inScheme rstypes:recordSetTypes .\n")
@@ -225,108 +232,88 @@ with tempfile.TemporaryDirectory() as temp_dir:
         for row in read_lines_csv(DIR / "data" / "elements.csv", "Short Name"):
             output.write("\n")
             # Concept name
-            output.write(f"cnodc:{sanitize(row[0])} rdf:type skos:Concept ;\n")
+            short_name = row.get("Short Name", "")
+            output.write(f"cnodc:{sanitize(short_name)} rdf:type skos:Concept ;\n")
             # Labels
-            if row[1]:
-                output.write(f'  skos:prefLabel "{row[1]}"@en ;\n')
-            if row[2]:
-                output.write(f'  skos:prefLabel "{row[2]}"@fr ;\n')
+            if row.get("English Label", ""):
+                output.write(f'  skos:prefLabel "{row.get("English Label")}"@en ;\n')
+            if row.get("French Label", ""):
+                output.write(f'  skos:prefLabel "{row.get("French Label")}"@fr ;\n')
             # Documentation
-            if row[3]:
-                output.write(f'  skos:documentation "{row[3]}"@en ;\n')
-            if row[4]:
-                output.write(f'  skos:documentation "{row[4]}"@fr ;\n')
+            if row.get("English Description", ""):
+                output.write(f'  skos:documentation "{row.get("English Description")}"@en ;\n')
+            if row.get("French Description", ""):
+                output.write(f'  skos:documentation "{row.get("French Description")}"@fr ;\n')
             # Element group
-            output.write(f'  cnodc:elementGroup "{map_group(row[5])}" ;\n')
-            test_name = map_group_for_tests(row[5])
+            eg = row.get("element Group", "")
+            output.write(f'  cnodc:elementGroup "{map_group(eg)}" ;\n')
+            test_name = map_group_for_tests(eg)
             if test_name not in test_data:
                 test_data[test_name] = []
-            test_data[test_name].append(row[0])
+            test_data[test_name].append(short_name)
             # Type of data that can be stored in it
-            output.write(f"  cnodc:dataType {map_data_type(row[6])} ;\n")
+            output.write(f"  cnodc:dataType {map_data_type(row.get("Data Type", ""))} ;\n")
             # Preferred units (any unit that can be converted simply into these units is acceptable)
-            if row[7]:
-                output.write(f'  cnodc:preferredUnit "{row[7]}" ;\n')
+            if row.get("Preferred Units", ""):
+                output.write(f'  cnodc:preferredUnit "{row.get("Preferred Units")}" ;\n')
             # CF standard name
-            if row[8]:
-                output.write(f'  cnodc:standardName "{row[8]}" ;\n')
+            if row.get("Standard Name", ""):
+                output.write(f'  cnodc:standardName "{row.get("Standard Name")}" ;\n')
             # CNODC bilingual variable name
-            if row[9]:
-                output.write(f'  cnodc:variableName "{row[9]}" ;\n')
+            if row.get("Variable Name", ""):
+                output.write(f'  cnodc:variableName "{row.get("Variable Name")}" ;\n')
             # IOOS category
-            if row[10]:
-                output.write(f"  cnodc:ioosCategory ioos:{sanitize(row[10])} ; \n")
+            if row.get("IOOS Category", ""):
+                output.write(f"  cnodc:ioosCategory ioos:{sanitize(row.get("IOOS Category"))} ; \n")
             # CIOOS EOVs
-            if row[11]:
+            if row.get("Essential Ocean Variable", ""):
                 output.writelines(
                     f"  cnodc:essentialOceanVariable eov:{sanitize(eov)} ; \n"
-                    for eov in row[11].split(";")
+                    for eov in row.get("Essential Ocean Variable", "").split(";")
                 )
             # Minimum valid value
-            if row[12]:
-                output.write(f"  cnodc:minValue {row[12]} ; \n")
+            if row.get("Minimum Value", ""):
+                output.write(f"  cnodc:minValue {row.get("Minimum Value")} ; \n")
             # Maximum valid value
-            if row[13]:
-                output.write(f"  cnodc:maxValue {row[13]} ; \n")
+            if row.get("Maximum Value", ""):
+                output.write(f"  cnodc:maxValue {row.get("Maximum Value")} ; \n")
             # Allowed values, separated by semicolons
-            if row[14]:
+            if row.get("Allowed Values", ""):
                 output.writelines(
                     f'  cnodc:allowedValue "{allowed_value}" ;\n'
-                    for allowed_value in row[14].split(";")
+                    for allowed_value in row.get("Allowed Values", "").split(";")
                 )
             # Whether to ignore this field when checking for duplicates.
-            if row[15] and row[15] == "Y":
+            if row.get("Ignore For Duplicate Check", "N") == "Y":
                 output.write('  cnodc:ignoreInDuplicateCheck "True" ;\n')
             # Whether to allow multiple values for this element.
-            if row[16] and row[16] == "Y":
+            if row.get("Allow Multiple Values", "N") == "Y":
                 output.write('  cnodc:allowMulti "True" ;\n')
             else:
-                test_data["no_multi"].append(row[0])
-            # 17 is a list of decoders that use this
-            # BUFR exact matches
-            if row[18]:
-                if row[0] not in maps:
-                    maps[row[0]] = {}
-                if "bufr4" not in maps[row[0]]:
-                    maps[row[0]]["bufr4"] = []
-                maps[row[0]]["bufr4"].extend(
-                    [("Exact", "B" + str(x).rjust(5, "0")) for x in row[18].split(";")]
-                )
-            # BUFR narrower matches
-            if row[19]:
-                if row[0] not in maps:
-                    maps[row[0]] = {}
-                if "bufr4" not in maps[row[0]]:
-                    maps[row[0]]["bufr4"] = []
-                maps[row[0]]["bufr4"].extend(
-                    [
-                        ("Narrower", "B" + str(x).rjust(5, "0"))
-                        for x in row[19].split(";")
-                    ]
-                )
-            if row[20]:
-                if row[0] not in maps:
-                    maps[row[0]] = {}
-                if "bufr4" not in maps[row[0]]:
-                    maps[row[0]]["bufr4"] = []
-                maps[row[0]]["bufr4"].extend(
-                    [
-                        ("Related", "B" + str(x).rjust(5, "0"))
-                        for x in row[20].split(";")
-                    ]
-                )
-            if row[21]:
-                if row[0] not in maps:
-                    maps[row[0]] = {}
-                if "pcode" not in maps[row[0]]:
-                    maps[row[0]]["pcode"] = []
-                maps[row[0]]["pcode"].extend([("Exact", x) for x in row[21].split(";")])
-            if row[22]:
-                if row[0] not in maps:
-                    maps[row[0]] = {}
-                if "og1" not in maps[row[0]]:
-                    maps[row[0]]["og1"] = []
-                maps[row[0]]["og1"].extend([("Exact", x) for x in row[22].split(";")])
+                test_data["no_multi"].append(short_name)
+
+            # Merge method
+            if row.get("Merge Method", ""):
+                output.write(f'  cnodc:mergeMethod "{row.get("Merge Method")}" ;\n"')
+
+            # Mappings from the spreadsheet
+            def _format_bufr_code(x: str) -> str:
+                return "B" + str(x).rjust(5, "0")
+            for column_name, vocabulary_name, match_type, formatter in (
+                ("BUFR-Exact", "bufr4", "Exact", _format_bufr_code),
+                ("BUFR-Narrower", "bufr4", "Narrower", _format_bufr_code),
+                ("BUFR-Related", "bufr4", "Related", _format_bufr_code),
+                ("PCODE", "pcode", "Exact", None),
+                ("OceanGliders", "og1", "Exact", None),
+            ):
+                if match_list := row.get(column_name, ""):
+                    if short_name not in maps:
+                        maps[short_name] = {}
+                    if vocabulary_name not in maps[short_name]:
+                        maps[short_name][vocabulary_name] = []
+                    maps[short_name][vocabulary_name].extend(
+                        [(match_type, formatter(x) if formatter is not None else x) for x in match_list.split(";")]
+                    )
 
             # Write out all the mappings.
             if row[0] in maps:

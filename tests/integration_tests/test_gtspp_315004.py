@@ -18,28 +18,28 @@ from pipeman.processing.progressor import WorkflowProgressWorker
 from pipeman.programs.nodb.dedupe import NODBDuplicateCheck
 from pipeman.programs.nodb.merger import NODBDuplicateMergeWorker
 from pipeman.programs.file_scan import FileDownloadWorker, FileScanTask
-from pipeman.programs.gtspp.constant import GTSPPConstantTest
+from pipeman.programs.gtspp.constant import GTSPPConstantCheck
 from pipeman.programs.gtspp.coordinate import GTSPPCoordinateCheck
-from pipeman.programs.gtspp.density import GTSPPDensityInversionTest
-from pipeman.programs.gtspp.envelope import GTSPPEnvelopeTest
-from pipeman.programs.gtspp.freezing import GTSPPFreezingPointTest
-from pipeman.programs.gtspp.impossible import GTSPPParameterRangeTest
-from pipeman.programs.gtspp.increasing import GTSPPIncreasingDepthTest
-from pipeman.programs.gtspp.mandatory import GTSPPMandatoryManualReviewTest
+from pipeman.programs.gtspp.density import GTSPPDensityInversionCheck
+from pipeman.programs.gtspp.envelope import GTSPPEnvelopeCheck
+from pipeman.programs.gtspp.freezing import GTSPPFreezingPointCheck
+from pipeman.programs.gtspp.impossible import GTSPPParameterRangeCheck
+from pipeman.programs.gtspp.increasing import GTSPPIncreasingDepthCheck
+from pipeman.programs.gtspp.mandatory import GTSPPMandatoryManualReviewCheck
 from pipeman.programs.gtspp.noaa import NOAAOutputBuildWorker
 from pipeman.programs.gtspp.speed import GTSPPSpeedCheck
-from pipeman.programs.gtspp.spike_gradient import GTSPPSpikeGradientTest
-from pipeman.programs.gtspp.temperature_inversion import GTSPPTemperatureInversionTest
-from pipeman.programs.gtspp.woa import GTSPPWOASeasonalTest, GTSPPWOAMonthlyTest
+from pipeman.programs.gtspp.spike_gradient import GTSPPSpikeGradientCheck
+from pipeman.programs.gtspp.temperature_inversion import GTSPPTemperatureInversionCheck
+from pipeman.programs.gtspp.woa import GTSPPWOASeasonalCheck, GTSPPWOAMonthlyCheck
 from pipeman.programs.nodb.finalizer import NODBFinalizeWorker
 from pipeman.programs.nodb.loader import NODBDecodeLoadWorker
-from pipeman.programs.platforms.worker import PlatformUpdateTask
+from pipeman.programs.platforms.workers import PlatformUpdateTask
 from pipeman.programs.products.sender import FileUploadWorker
 from pipeman.programs.products.workers import ProductTriggerWorker
-from pipeman.programs.qc.integrity import NODBIntegrityChecker
-from pipeman.programs.qc.platform import NODBPlatformCheck
-from pipeman.programs.qc.preflight import NODBPreFlight
-from pipeman.programs.qc.qcworker import NODBQCWorker
+from pipeman.programs.nodb.integrity import NODBIntegrityCheck
+from pipeman.programs.nodb.platform import NODBPlatformCheck
+from pipeman.programs.nodb.preflight import NODBPreFlight
+from pipeman.programs.qc.workers import NODBQCWorker
 from pipeman.programs.wis.bundler import WISMessageBundleTask
 from tests.helpers.base_test_case import (
     load_ordered_tests,
@@ -144,7 +144,7 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
             {
                 "qc_tests": [
                     dynamic_name(NODBPreFlight),
-                    dynamic_name(NODBIntegrityChecker),
+                    dynamic_name(NODBIntegrityCheck),
                 ],
                 "queue_name": "nodb_preflight_check",
                 "review_queue": "nodb_preflight_review",
@@ -195,18 +195,18 @@ class TestGTSPPForValid315004(BaseWorkflowTestCase):
             NODBQCWorker,
             {
                 "qc_tests": [
-                    dynamic_name(GTSPPParameterRangeTest), # 2.1, 2.2
-                    dynamic_name(GTSPPIncreasingDepthTest), # 2.3
-                    dynamic_name(GTSPPEnvelopeTest), # 2.4
-                    dynamic_name(GTSPPConstantTest),  # 2.5
-                    dynamic_name(GTSPPFreezingPointTest), # 2.6
-                    dynamic_name(GTSPPSpikeGradientTest), # 2.7, 2.8, 2.9
-                    dynamic_name(GTSPPDensityInversionTest), # 2.10
+                    dynamic_name(GTSPPParameterRangeCheck), # 2.1, 2.2
+                    dynamic_name(GTSPPIncreasingDepthCheck), # 2.3
+                    dynamic_name(GTSPPEnvelopeCheck), # 2.4
+                    dynamic_name(GTSPPConstantCheck),  # 2.5
+                    dynamic_name(GTSPPFreezingPointCheck), # 2.6
+                    dynamic_name(GTSPPSpikeGradientCheck), # 2.7, 2.8, 2.9
+                    dynamic_name(GTSPPDensityInversionCheck), # 2.10
                     # 2.11 handled above for bottom test
-                    dynamic_name(GTSPPTemperatureInversionTest), # 2.12
-                    dynamic_name(GTSPPWOASeasonalTest), # 3.1
-                    dynamic_name(GTSPPWOAMonthlyTest), # 3.2
-                    dynamic_name(GTSPPMandatoryManualReviewTest), # 5.1
+                    dynamic_name(GTSPPTemperatureInversionCheck), # 2.12
+                    dynamic_name(GTSPPWOASeasonalCheck), # 3.1
+                    dynamic_name(GTSPPWOAMonthlyCheck), # 3.2
+                    dynamic_name(GTSPPMandatoryManualReviewCheck), # 5.1
                 ],
                 "queue_name": "gtspp_qcb_check",
                 "review_queue": "gtspp_qcb_review",

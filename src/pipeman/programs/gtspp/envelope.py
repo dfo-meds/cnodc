@@ -3,7 +3,7 @@ import pathlib
 from pipeman.programs.qc.references import ReferenceRangeChecker
 
 
-class GTSPPEnvelopeTest(ReferenceRangeChecker):
+class GTSPPEnvelopeCheck(ReferenceRangeChecker):
     def __init__(self):
         super().__init__(
             pathlib.Path(__file__).absolute().resolve().parent / "gtspp_envelopes.yaml",
