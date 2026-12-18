@@ -7,50 +7,48 @@ MY_DIR = pathlib.Path(__file__).absolute().resolve().parent
 
 
 def init_pipeman(
-    app_type: str, with_mp_prometheus_default: bool = False, no_mp: bool = False
+    app_type: str, **kwargs
 ):
     import gcapp.boot as gcboot
 
-    gcboot.boot(
+    def _on_boot(s):
+        s.register_cli("pipeman.service.cli", "service")
+
+    return gcboot.boot_system(
         app_name="pipeman",
         app_components=[app_type],
+        system_cls="pipeman.system.PipemanSystem",
         env_map_files=[
             MY_DIR / ".env_map.yaml",
         ],
+        init_hooks=[
+            _on_boot,
+        ],
+        plugin_packages=[
+            "pipeman.programs",
+        ],
         extra_config_paths=None if app_type != "tests" else ["./tests"],
-        individual_log_levels={"pybufrkit.coder.log": logging.WARNING},
+        individual_log_levels={
+            "pybufrkit.coder.log": logging.WARNING,
+            "azure.core.pipeline.policies.http_logging_policy": logging.WARNING,
+        },
         manual_overrides={
             "medsutil.email.DelayedEmailController": "pipeman.delayed_emails.DelayedEmailsQueuer",
             "nodb.interface.NODB": "nodb.controller.NODBPostgresController",
         },
         version_no=__VERSION__,
+        **kwargs
     )
-
-    # This logger spams A LOT
-    if not logging.getLogger().isEnabledFor(logging.DEBUG):
-        logging.getLogger("azure.core.pipeline.policies.http_logging_policy").setLevel(
-            logging.WARNING
-        )
-
-    from autoinject import injector
-
-    from gcapp.metrics import PromMetrics
-
-    @injector.inject
-    def _run_me(metrics: PromMetrics = None):
-        metrics.init_metrics(with_mp_prometheus_default if not no_mp else False)
-
 
 def init_for_tests(
     with_long_tests: bool = False,
     with_metrics: bool = False,
     with_fast_passwords: bool = True,
     with_integration_tests: bool = False,
-    with_mp_prometheus_default: bool = True,
 ):
 
     # Setup config and logging
-    init_pipeman("tests", with_mp_prometheus_default if not with_metrics else False)
+    init_pipeman("tests", enable_metrics=with_metrics)
 
     # Prevent metrics from being loaded
     if not with_metrics:

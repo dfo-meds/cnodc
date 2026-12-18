@@ -46,6 +46,9 @@ class System:
         """Disables metrics."""
         self._metrics_type = MetricsType.DISABLED
 
+    def add_plugin_package(self, directory: str):
+        self.plugins.discover_from_package(directory)
+
     def init(self, *args, **kwargs):
         """Initializes the application for the first time."""
         self.events.fire("init.before", self)

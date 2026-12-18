@@ -12,7 +12,7 @@ def service(): ...
 @click.argument("process-file")
 @click.argument("process-name")
 def run_one(process_file: str, process_name: str):
-    from pipeman_service.boot import build_single_processor
+    from pipeman.service.boot import build_single_processor
 
     spc = build_single_processor(process_file, process_name, with_init=False)
     spc.start()
@@ -20,7 +20,7 @@ def run_one(process_file: str, process_name: str):
 
 @service.command()
 def run():
-    from pipeman_service.boot import build_processor
+    from pipeman.service.boot import build_processor
 
     pc = build_processor(with_init=False)
     pc.start()
@@ -30,7 +30,7 @@ def run():
 def reload(config: zr.ApplicationConfig = None):
     from medsutil.servicecmd import send_command
 
-    socket_port: int = (config.as_int(("pipeman", "service", "port"), default=9173),)
+    socket_port: int = config.as_int(("pipeman", "service", "port"), default=9173)
     res = send_command(socket_port, b"reload")
     sys.exit(0 if res == b"0" else 1)
 
@@ -39,7 +39,7 @@ def reload(config: zr.ApplicationConfig = None):
 def shutdown(config: zr.ApplicationConfig = None):
     from medsutil.servicecmd import send_command
 
-    socket_port: int = (config.as_int(("pipeman", "service", "port"), default=9173),)
+    socket_port: int = config.as_int(("pipeman", "service", "port"), default=9173)
     res = send_command(socket_port, b"shutdown")
     sys.exit(0 if res == b"0" else 1)
 
@@ -51,7 +51,7 @@ def health_check(silent: bool = False, config: zr.ApplicationConfig = None):
         from medsutil.servicecmd import send_command
 
         socket_port: int = (
-            config.as_int(("pipeman", "service", "port"), default=9173),
+            config.as_int(("pipeman", "service", "port"), default=9173)
         )
         res = send_command(socket_port, b"health")
         sys.exit(0 if res == b"0" else 1)
@@ -74,7 +74,7 @@ def interrupt(no_prompt: bool, config: zr.ApplicationConfig = None):
         ).lower()
         if check != "y":
             return
-    socket_port: int = (config.as_int(("pipeman", "service", "port"), default=9173),)
+    socket_port: int = (config.as_int(("pipeman", "service", "port"), default=9173))
     res = send_command(socket_port, b"interrupt")
     sys.exit(0 if res == b"0" else 1)
 
@@ -90,6 +90,6 @@ def kill(no_prompt: bool, config: zr.ApplicationConfig = None):
         ).lower()
         if check != "y":
             return
-    socket_port: int = (config.as_int(("pipeman", "service", "port"), default=9173),)
+    socket_port: int = (config.as_int(("pipeman", "service", "port"), default=9173))
     res = send_command(socket_port, b"kill")
     sys.exit(0 if res == b"0" else 1)

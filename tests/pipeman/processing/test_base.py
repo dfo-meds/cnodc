@@ -4,7 +4,7 @@ from medsutil.exceptions import HaltInterrupt
 from medsutil.halts import HaltFlag
 from medsutil.savedata import SaveData
 from pipeman.processing.base_worker import BaseWorker
-from pipeman_service.controller import BaseRunner, WorkerInfo
+from pipeman.service.controller import BaseRunner, WorkerInfo
 from tests.helpers.base_test_case import BaseTestCase
 
 

@@ -4,8 +4,8 @@ from medsutil.dynamic import dynamic_name
 from medsutil.exceptions import CodedError
 from pipeman.processing.base_worker import BaseWorker
 from pipeman.processing.scheduled_task import ScheduledTask
-from pipeman_service.controller import PipemanServiceError
-from pipeman_service.single import SingleProcessController
+from pipeman.service.controller import PipemanServiceError
+from pipeman.service.single import SingleProcessController
 from tests.helpers.base_test_case import BaseTestCase
 
 SCHEDULED_TASK = dynamic_name(ScheduledTask)

@@ -175,6 +175,7 @@ def boot_system(
     system_cls: type | str | None = None,
     enable_metrics: bool = False,
     is_multiprocessing: bool = False,
+    plugin_packages: t.Sequence[str] | None = None,
     **kwargs,
 ):
     """Boots the system.
@@ -196,6 +197,7 @@ def boot_system(
     :param system_cls: The system class (if none specified, gcapp.system.System is used)
     :param enable_metrics: Whether to enable metrics
     :param is_multiprocessing: Whether this is a multiprocessing environment
+    :param plugin_packages: A sequence of package paths to look for plugins
     :param kwargs: Additional keyword arguments for boot().
 
     :returns: The System object that was instantiated.
@@ -222,6 +224,9 @@ def boot_system(
             system.enable_metrics(is_multiprocessing)
         else:
             system.disable_metrics()
+        if plugin_packages:
+            for pckg in plugin_packages:
+                system.add_plugin_package(pckg)
         if init_hooks:
             for hook in init_hooks:
                 system.before_load(hook)

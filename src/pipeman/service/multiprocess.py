@@ -9,7 +9,7 @@ from prometheus_client.multiprocess import mark_process_dead
 
 from medsutil.types import SupportsEvent
 from nodb.interface import NODB
-from pipeman_service.controller import BaseController, BaseRunner
+from pipeman.service.controller import BaseController, BaseRunner
 
 
 class ImprovedEvent:

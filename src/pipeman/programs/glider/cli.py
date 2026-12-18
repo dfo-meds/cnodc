@@ -6,11 +6,11 @@ import click
 
 
 @click.group()
-def main():
+def gliders():
     pass
 
 
-@main.command
+@gliders.command
 @click.argument("original_file")
 @click.argument("output_file")
 def convert(original_file, output_file):
@@ -19,7 +19,7 @@ def convert(original_file, output_file):
     OpenGliderConverter.build().convert(original_file, output_file)
 
 
-@main.command
+@gliders.command
 @click.argument("original_dir")
 @click.argument("output_dir")
 def convert_all(original_dir, output_dir):
@@ -50,7 +50,7 @@ def convert_all(original_dir, output_dir):
             out_path.unlink(True)
 
 
-@main.command
+@gliders.command
 @click.argument("original_file")
 @click.argument("output_file")
 def dump_metadata(original_file, output_file):

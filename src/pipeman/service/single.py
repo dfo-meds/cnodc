@@ -6,7 +6,7 @@
 import threading
 
 from medsutil.exceptions import CodedError
-from pipeman_service.controller import BaseController, BaseRunner
+from pipeman.service.controller import BaseController, BaseRunner
 
 
 class _SingleProcessRunner(BaseRunner):

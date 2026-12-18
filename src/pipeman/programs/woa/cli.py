@@ -3,15 +3,11 @@ import pathlib
 import click
 
 
-@click.group
-def fastgrid(): ...
-
-
-@fastgrid.command()
+@click.command()
 @click.argument("output_directory")
 @click.argument("temp_prefix")
 @click.argument("salinity_prefix")
-def woa(output_directory, temp_prefix, salinity_prefix):
+def build_woa(output_directory, temp_prefix, salinity_prefix):
     from pipeman.programs.woa.grid import WorldOceanAtlasOneDegree
 
     output_dir = pathlib.Path(output_directory)
@@ -51,34 +47,3 @@ def woa(output_directory, temp_prefix, salinity_prefix):
             )
 
 
-@fastgrid.command()
-@click.argument("output_file")
-@click.argument("input_files", nargs=-1)
-def glb(output_file, input_files):
-    from pipeman.programs.bathymetry.glb import GreatLakesBathymetry
-
-    output_file = pathlib.Path(output_file)
-    input_files = [pathlib.Path(x) for x in input_files]
-    GreatLakesBathymetry.build_from_glb(output_file, input_files)
-
-
-@fastgrid.command()
-@click.argument("output_file")
-@click.argument("input_files", nargs=-1)
-def gebco(output_file, input_files):
-    from pipeman.programs.bathymetry.gebco import GEBCOBathymetry
-
-    output_file = pathlib.Path(output_file)
-    input_files = [pathlib.Path(x) for x in input_files]
-    GEBCOBathymetry.build_from_gebco(output_file, input_files, output=True)
-
-
-@fastgrid.command()
-@click.argument("output_file")
-def gebco_test(output_file):
-    from pipeman.programs.bathymetry.gebco import GEBCOBathymetry
-
-    gebco = GEBCOBathymetry(file=output_file)
-    for y in range(-90, 90, 4):
-        for x in range(-180, 180, 4):
-            print(x, y, gebco.get_bathymetry(x, y))

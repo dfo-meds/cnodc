@@ -24,7 +24,7 @@ def build_processor(with_init: bool = True):
     if with_init:
         from pipeman.boot import init_pipeman
 
-        init_pipeman("cli")
+        init_pipeman("cli", enable_metrics=True, is_multiprocessing=True)
 
     import multiprocessing as mp
 
@@ -35,7 +35,7 @@ def build_processor(with_init: bool = True):
     @injector.inject
     def _build(app_config: zr.ApplicationConfig = auto()):
         # note that we don't do imports before now for good reason - don't change this pattern
-        from pipeman_service.multiprocess import MultiProcessController
+        from pipeman.service.multiprocess import MultiProcessController
 
         pc = MultiProcessController(
             config_file=app_config.as_path(
@@ -76,11 +76,11 @@ def build_single_processor(
     if with_init:
         from pipeman.boot import init_pipeman
 
-        init_pipeman("cli")
+        init_pipeman("cli", enable_metrics=True, is_multiprocessing=False)
 
     @injector.inject
     def _build(app_config: zr.ApplicationConfig = auto()):
-        from pipeman_service.single import SingleProcessController
+        from pipeman.service.single import SingleProcessController
 
         pc = SingleProcessController(
             config_file=process_file,

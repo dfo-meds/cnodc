@@ -4,11 +4,11 @@ from medsutil.units.structures import UnitError
 
 
 @click.group()
-def main():
+def reports():
     pass
 
 
-@main.command
+@reports.command
 @click.option("--output-file", type=str, default=None)
 def units(output_file=None):
     if output_file is not None:
