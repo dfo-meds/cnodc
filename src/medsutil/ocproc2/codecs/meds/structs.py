@@ -5,6 +5,7 @@ import math
 import struct
 import typing as t
 
+from medsutil.binning import BinnableValue, BinningMethod, binned
 from medsutil.byteseq import ByteSequenceReader
 
 
@@ -12,6 +13,36 @@ class MedsEncoding(enum.Enum):
     OCPROC = 1
     MEDS_ASCII = 2
 
+
+class _MedsReadyValue(BinnableValue):
+
+    def __init__(self,
+                 value: float,
+                 quality: str | None,
+                 accept_size: int | None = None):
+        self.value = value
+        self.quality = quality
+        self.accept_places = accept_size
+
+    def quantize(self) -> str | None:
+        if self.accept_places is not None:
+            x = str(self.value)
+            if "." in x:
+                whole_places = len(x[:x.find(".")])
+            else:
+                whole_places = len(x)
+            if whole_places > self.accept_places:
+                raise ValueError("Cannot quantize for MEDS, value is too long")
+            places = self.accept_places - whole_places
+            s = "{." + str(places) + "f}"
+            return s.format(float(self))
+        return str(float(self))
+
+    def select(self, others: t.Iterable[BinnableValue | None]) -> t.Self:
+        ...
+
+    def __float__(self) -> float:
+        return self.value
 
 class _MedsEncodable:
     OCPROC_LEN: int
@@ -303,6 +334,11 @@ class ProfileRecord(_MedsEncodable):
     def uses_pressure_levels(self, val: bool):
         self.raw_values[12] = "P" if val else "D"
 
+    def group_by(self) -> tuple[t.Hashable, ...]:
+        return (
+            self.uses_pressure_levels,
+        )
+
     @property
     def _no_depths(self) -> int:
         return self.raw_values[11]
@@ -361,16 +397,22 @@ class ProfileInfoGroup(_MedsEncodable):
             if fmt == MedsEncoding.OCPROC
             else ProfileInfoGroup.MEDSASC_MAX
         )
-        _prof = []
+        lgroups_by_type: dict[bool, list[ProfileLevelGroup]] = {}
         for p in self.profiles:
-            if len(p.level_groups) <= mx[1]:
-                _prof.append(p)
-            else:
-                for i in range(math.ceil(len(p.level_groups) / mx[1])):
-                    new_p = ProfileRecord(p.raw_values)
-                    new_p.level_groups = p.level_groups[(i * mx[1]) : ((i + 1) * mx[1])]
-                    _prof.append(new_p)
-        self.profiles = _prof
+            if p.uses_pressure_levels not in lgroups_by_type:
+                lgroups_by_type[p.uses_pressure_levels] = []
+            lgroups_by_type[p.uses_pressure_levels].extend(p.level_groups)
+
+        self.bin_levels(lgroups_by_type, fmt, *mx)
+
+        new_profiles = []
+        for uses_pressure_level, level_groups in lgroups_by_type.items():
+            for k in range(math.ceil(len(level_groups) / mx[1])):
+                new_profile = ProfileRecord()
+                new_profile.uses_pressure_levels = uses_pressure_level
+                new_profile.level_groups = level_groups[(k * mx[1]) : ((k + 1) * mx[1])]
+                new_profiles.append(new_profile)
+        self.profiles = new_profiles
         self._no_seg = min(mx[0], len(self.profiles))
         max_depth = 0
         for seg_no, prof in enumerate(self.profiles, start=1):
@@ -391,6 +433,46 @@ class ProfileInfoGroup(_MedsEncodable):
                         worst_quality = qual
         self._deepest_depth = max_depth
         return current_idx, worst_quality
+
+    def bin_levels(self, level_groups_by_type: dict[bool, list[ProfileLevelGroup]], fmt: MedsEncoding, max_segments: int, max_levels: int):
+
+        methods = (BinningMethod.NO_LOSS, BinningMethod.EQUAL_SIZE)
+
+        for method in methods:
+            counts = {
+                x: math.ceil(len(levels) / max_levels) * max_levels for x, levels in level_groups_by_type.items()
+            }
+            total_levels = sum(counts.values()) if counts else 0
+
+            if total_levels > (max_levels * max_segments):
+                for key in list(level_groups_by_type.keys()):
+                    if len(counts) == 1:
+                        bin_size = max_segments * max_levels
+                    else:
+                        bin_size = math.floor((max_segments * counts[key]) / total_levels) * max_levels
+                    level_groups_by_type[key] = self.bin_values(level_groups_by_type[key], method, fmt=fmt, bin_size=bin_size)
+
+            else:
+                break
+
+    def bin_values(self, values: list[ProfileLevelGroup], method: BinningMethod, fmt: MedsEncoding, bin_size: int) -> list[ProfileLevelGroup]:
+        binnable_coordinates: list[_MedsReadyValue] = []
+        binnable_values: list[_MedsReadyValue] = []
+        for value in values:
+            binnable_coordinates.append(_MedsReadyValue(value.depth_pressure, value.depth_quality, accept_size=6 if fmt is MedsEncoding.MEDS_ASCII else 9))
+            binnable_values.append(_MedsReadyValue(value.parameter_value, value.parameter_quality, accept_size=9))
+        # TODO: can we figure out if the profile is descending here?
+        # for GTSPP they're not, but we may have them in the future
+        binned_c, binned_v = binned([binnable_coordinates], [binnable_values], max_bins=bin_size, bin_method=method)
+        new_plg = []
+        for idx in range(len(binned_c[0])):
+            plg = ProfileLevelGroup()
+            plg.parameter_value = binned_v[0][idx].value
+            plg.parameter_quality = binned_v[0][idx].quality
+            plg.depth_pressure = binned_c[0][idx].value
+            plg.depth_quality = binned_c[0][idx].quality
+            new_plg.append(plg)
+        return new_plg
 
     def encode_all_profile_records(self, fmt: MedsEncoding):
         mx = (

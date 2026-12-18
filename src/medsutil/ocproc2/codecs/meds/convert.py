@@ -6,6 +6,7 @@ import yaml
 from autoinject import injector
 
 from medsutil.awaretime import AwareDateTime
+from medsutil.binning import binned, BinnableValue
 from medsutil.ocproc2 import AbstractElement, BaseRecord
 from medsutil.ocproc2.codecs.meds.structs import (
     HistoryGroup,
@@ -29,6 +30,7 @@ from medsutil.ocproc2.elements import SingleElement
 from medsutil.ocproc2.history import ActionType, HistoryEntry
 from medsutil.ocproc2.structures import ParentRecord
 from medsutil.units import UnitConverter
+
 
 
 def extract_anemometer_height(e: SingleElement) -> int | None:
@@ -548,10 +550,10 @@ class MedsConverter:
         self,
         pcode: str,
         prof_values: list[
-            tuple[t.SupportsFloat, int | None, float | None, float | None]
+            tuple[float | None, int | None, float | None, float | None]
         ],
         prof_priority: int,
-        depth_values: list[tuple[float, int | None, float | None, float | None]],
+        depth_values: list[tuple[float | None, int | None, float | None, float | None]],
         depth_type: str,
         sr: StationRecord,
         context: OPSContext,
@@ -579,7 +581,7 @@ class MedsConverter:
                 level = ProfileLevelGroup()
                 level.depth_pressure = depth_values[idx][0]
                 level.depth_quality = str(depth_values[idx][1] or 0)
-                level.parameter_value = float(prof_values[idx][0])
+                level.parameter_value = prof_values[idx][0]
                 level.parameter_quality = str(prof_values[idx][1] or 0)
                 pr.level_groups.append(level)
 
@@ -587,7 +589,7 @@ class MedsConverter:
         self,
         pcode: str,
         prof_values: list[
-            tuple[t.SupportsFloat, int | None, float | None, float | None]
+            tuple[float | None, int | None, float | None, float | None]
         ],
     ):
         if pcode not in self.PRECISION_BOUNDS:
@@ -599,7 +601,7 @@ class MedsConverter:
             if best_sigma is not None:
                 best_uniform = best_sigma * math.sqrt(3) * 2
             for code, min_val, max_val, code_type in self.PRECISION_BOUNDS[pcode]:
-                if code_type == "E":
+                if code_type == "E" and min_val is not None and max_val is not None:
                     if (
                         best_uniform is not None
                         and math.isclose(min_val, worst_uniform)
@@ -646,8 +648,8 @@ class MedsConverter:
     def _get_profile_values(
         self, pcode: str, context: OPSContext
     ) -> tuple[
-        list[tuple[t.SupportsFloat, int | None, float | None, float | None]],
-        list[tuple[float, int | None, float | None, float | None]],
+        list[tuple[float | None, int | None, float | None, float | None]],
+        list[tuple[float | None, int | None, float | None, float | None]],
         int,
         str,
     ]:
@@ -690,11 +692,20 @@ class MedsConverter:
                         _, pressure_s_worst, pressure_s_best = d.precision_information()
                         n_with_pressure += 1
                     if depth is not None or pressure is not None:
-                        depths.append((depth, depth_q, depth_s_worst, depth_s_best))
-                        pressures.append(
-                            (pressure, pressure_q, pressure_s_worst, pressure_s_best)
-                        )
-                        values.append((value, quality, one_sigma, se))
+                        if depth is None:
+                            depths.append(None)
+                        else:
+                            depths.append((depth, depth_q, depth_s_worst, depth_s_best))
+                        if pressure is None:
+                            pressures.append(None)
+                        else:
+                            pressures.append((pressure, pressure_q, pressure_s_worst, pressure_s_best))
+                        if value is None:
+                            values.append(None)
+                        else:
+                            values.append((value, quality, one_sigma, one_sigma))
+        else:
+            return [], [], 0, "D"
         if n_with_depth >= n_with_pressure:
             return values, depths, instruction.extras.get("priority", 0), "D"
         else:
