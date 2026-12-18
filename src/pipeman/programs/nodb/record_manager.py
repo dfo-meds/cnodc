@@ -13,7 +13,6 @@ from medsutil.awaretime import AwareDateTime
 from medsutil.ocproc2 import OCProc2Ontology, SingleElement
 from medsutil.ocproc2.util import Quality
 from medsutil.units import UnitConverter
-from nodb.base import parse_received_date
 from nodb.interface import LockType, NODBInstance
 from nodb.observations import (
     DataMode,
@@ -206,20 +205,24 @@ class NODBRecordManager:
         dict[RelationshipAction, ObservationRelationshipType]
     ] = {
         RelationshipAction.A_IS_DUPLICATE: ObservationRelationshipType.IS_DUPLICATE,
-        RelationshipAction.A_IS_DELAYED_MODE: ObservationRelationshipType.IS_BETTER,
+        RelationshipAction.A_IS_DELAYED_MODE: ObservationRelationshipType.IS_DELAYED_MODE,
         RelationshipAction.A_IS_BROADCAST: ObservationRelationshipType.IS_BROADCAST,
         RelationshipAction.A_IS_CORRECTION: ObservationRelationshipType.IS_CORRECTION,
         RelationshipAction.SUPPLEMENTAL: ObservationRelationshipType.IS_SUPPLEMENTAL,
         RelationshipAction.A_WAS_MERGED_FROM: ObservationRelationshipType.IS_MERGE,
+        RelationshipAction.A_IS_NEWER: ObservationRelationshipType.IS_NEWER,
+        RelationshipAction.A_IS_QC_VERSION: ObservationRelationshipType.IS_QC_VERSION,
     }
 
     RIGHT_STATE_MAPS: t.ClassVar[
         dict[RelationshipAction, ObservationRelationshipType]
     ] = {
         RelationshipAction.B_IS_DUPLICATE: ObservationRelationshipType.IS_DUPLICATE,
-        RelationshipAction.B_IS_DELAYED_MODE: ObservationRelationshipType.IS_BETTER,
+        RelationshipAction.B_IS_DELAYED_MODE: ObservationRelationshipType.IS_DELAYED_MODE,
         RelationshipAction.B_IS_CORRECTION: ObservationRelationshipType.IS_CORRECTION,
         RelationshipAction.B_IS_BROADCAST: ObservationRelationshipType.IS_BROADCAST,
+        RelationshipAction.B_IS_NEWER: ObservationRelationshipType.IS_NEWER,
+        RelationshipAction.B_IS_QC_VERSION: ObservationRelationshipType.IS_QC_VERSION,
     }
 
     def insert_relationship(

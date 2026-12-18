@@ -94,11 +94,29 @@ class QualityCheckFlags(enum.IntFlag):
 class ObservationRelationshipType(enum.Enum):
     # A (relationship types) B
     IS_DUPLICATE = "is_duplicate_of"
-    IS_BETTER = "is_better_than"
+    IS_DELAYED_MODE = "is_dm_version_of"
     IS_CORRECTION = "is_correction_to"
     IS_BROADCAST = "is_broadcast_of"
     IS_SUPPLEMENTAL = "is_supplemental_to"
     IS_MERGE = "was_merged_from"
+    IS_NEWER = "is_newer_than"
+    IS_QC_VERSION = "is_qcd_version_of"
+
+
+
+LEFT_BETTER_RELATIONSHIPS = {
+    ObservationRelationshipType.IS_DELAYED_MODE,
+    ObservationRelationshipType.IS_CORRECTION,
+    ObservationRelationshipType.IS_MERGE,
+    ObservationRelationshipType.IS_QC_VERSION,
+    ObservationRelationshipType.IS_NEWER,
+}
+
+RIGHT_BETTER_RELATIONSHIPS = {
+    ObservationRelationshipType.IS_DUPLICATE,
+    ObservationRelationshipType.IS_BROADCAST,
+}
+
 
 
 class SubrecordInfo:
@@ -927,33 +945,37 @@ class NODBObservation(s.NODBBaseObject):
         update_common_from_data_record(self, record)
 
     @classmethod
-    def find_best_copy(
+    def find_all_better(
         cls,
         db: interface.NODBInstance,
         obs_uuid: str,
         received_date: ct.AcceptAsDateTime,
-        known_better_than: t.Iterable[tuple[str, ct.AcceptAsDateTime]] | None = None,
+        restrict_data_mode: DataMode | None = None,
+        require_no_quality_flag: int | None = None,
+        verify_exists: bool = False
     ) -> set[tuple[str, datetime.date]]:
         results = set()
         exclude_list = set()
-        if known_better_than is not None:
-            search_list = {*known_better_than}
-            if search_list:
-                exclude_list.add((obs_uuid, received_date))
-            else:
-                results.add((obs_uuid, received_date))
-        else:
-            search_list = {(obs_uuid, received_date)}
+        search_list = {(obs_uuid, received_date)}
         while search_list:
             check_uuid, check_date = search_list.pop()
             if (check_uuid, check_date) in exclude_list:
                 continue
             exclude_list.add((check_uuid, check_date))
             found = False
-            for rel in NODBObservationRelationship.better_than(
-                db, check_uuid, check_date
+            for other_uuid, other_date in NODBObservationRelationship.find_all_better_than(
+                db, check_uuid, check_date,
             ):
-                search_list.add((rel.right_obs_uuid, rel.right_received_date))
+                if verify_exists or restrict_data_mode is not None or require_no_quality_flag is not None:
+                    obs_data = NODBObservation.find_by_uuid(db, other_uuid, other_date, limit_fields=["data_mode"])
+                    if obs_data:
+                        if restrict_data_mode and obs_data.data_mode is not restrict_data_mode:
+                            continue
+                        if require_no_quality_flag and obs_data.quality_checks & require_no_quality_flag:
+                            continue
+                    elif verify_exists:
+                        continue
+                search_list.add((other_uuid, other_date))
                 found = True
             # no records are better than it
             if not found:
@@ -1307,26 +1329,30 @@ class NODBObservationRelationship(s.NODBBaseObject):
         )
 
     @classmethod
-    def better_than(
-        cls, db, obs_uuid: str, received_date: ct.AcceptAsDateTime, **kwargs
-    ) -> t.Iterable[NODBObservationRelationship]:
-        yield from db.stream_objects(
-            cls,
-            filters={
-                "left_obs_uuid": obs_uuid,
-                "left_received_date": s.parse_received_date(received_date),
-                "relationship_type": ObservationRelationshipType.IS_BETTER.value,
-            },
-            **kwargs,
-        )
-        yield from db.stream_object(
-            cls,
-            filters={
-                "left_obs_uuid": obs_uuid,
-                "left_received_date": s.parse_received_date(received_date),
-                "relationship_type": ObservationRelationshipType.IS_DUPLICATE.value,
-            },
-        )
+    def find_all_better_than(
+        cls, db, obs_uuid: str, received_date: ct.AcceptAsDateTime, relationships: t.Iterable[ObservationRelationshipType] | None = None, **kwargs
+    ) -> t.Iterable[tuple[str, datetime.date]]:
+        if not relationships:
+            search_for = {
+                x for x in ObservationRelationshipType
+            }
+        else:
+            search_for = relationships
+        for rel_type in search_for:
+            if rel_type in LEFT_BETTER_RELATIONSHIPS:
+                for obj in db.stream_object(cls, filters={
+                    "right_obs_uuid": obs_uuid,
+                    "right_received_date": s.parse_received_date(received_date),
+                    "relationship_type": rel_type,
+                }, **kwargs):
+                    yield obj.left_obs_uuid, obj.left_received_date
+            elif rel_type in RIGHT_BETTER_RELATIONSHIPS:
+                for obj in db.stream_object(cls, filters={
+                    "left_obs_uuid": obs_uuid,
+                    "left_received_date": s.parse_received_date(received_date),
+                    "relationship_type": rel_type,
+                }, **kwargs):
+                    yield obj.right_obs_uuid, obj.right_received_date
 
     @classmethod
     def find_by_observation(

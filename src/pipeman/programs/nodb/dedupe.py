@@ -35,10 +35,15 @@ class CompareResult(enum.Enum):
 
 
 class RelationshipAction(enum.Enum):
+    UNRELATED = "UNRELATED"
+    A_IS_NEWER = "A_IS_NEWER"
+    B_IS_NEWER = "B_IS_NEWER"
     A_IS_BROADCAST = "A_IS_BROADCAST"
     B_IS_BROADCAST = "B_IS_BROADCAST"
     A_IS_DELAYED_MODE = "A_IS_DELAYED"
     B_IS_DELAYED_MODE = "B_IS_DELAYED"
+    A_IS_QC_VERSION = "A_IS_QC"
+    B_IS_QC_VERSION = "B_IS_QC"
     SUPPLEMENTAL = "SUPPLEMENTAL"
     A_IS_DUPLICATE = "A_IS_DUPLICATE"
     B_IS_DUPLICATE = "B_IS_DUPLICATE"
@@ -53,6 +58,8 @@ class RelationshipAction(enum.Enum):
             RelationshipAction.A_IS_BROADCAST,
             RelationshipAction.B_IS_CORRECTION,
             RelationshipAction.B_IS_DELAYED_MODE,
+            RelationshipAction.B_IS_NEWER,
+            RelationshipAction.B_IS_QC_VERSION,
         }
 
     def is_update(self) -> bool:
@@ -61,6 +68,9 @@ class RelationshipAction(enum.Enum):
             RelationshipAction.B_IS_BROADCAST,
             RelationshipAction.A_IS_CORRECTION,
             RelationshipAction.A_IS_DELAYED_MODE,
+            RelationshipAction.A_IS_QC_VERSION,
+            RelationshipAction.A_IS_NEWER,
+            RelationshipAction.A_WAS_MERGED_FROM,
         }
 
     def is_reviewable(self) -> bool:
@@ -112,6 +122,8 @@ class RelationshipCandidate:
 class NODBDuplicateCheck(QualityController):
     ontology: OCProc2Ontology = None
 
+    IGNORE_QC_CHECKS = {1}
+
     @injector.construct
     def __init__(self, **kwargs):
         super().__init__(
@@ -137,11 +149,15 @@ class NODBDuplicateCheck(QualityController):
             SetQualityCheck(check_no=QualityCheckFlags.DEDUPLICATE), False
         )
 
-    def build_relationship_candidate_list(
-        self,
-    ) -> list[tuple[str, datetime.date, RelationshipAction, bool]]:
-        results: list[tuple[str, datetime.date, RelationshipAction, bool]] = []
-        cached = {
+    def _extract_relationship_values(self, record: ParentRecord) -> dict:
+        qc_checks = self.current_record.record.metadata.best(
+            "CNODCQualityChecks", default=None, coerce=int
+        )
+        if qc_checks is not None:
+            for remove_check in self.IGNORE_QC_CHECKS:
+                if qc_checks & remove_check:
+                    qc_checks -= remove_check
+        return  {
             "latitude": self.current_record.record.coordinates.ideal("Latitude"),
             "longitude": self.current_record.record.coordinates.ideal("Longitude"),
             "time": self.current_record.record.coordinates.ideal("Time"),
@@ -149,14 +165,15 @@ class NODBDuplicateCheck(QualityController):
                 "CNODCObservationID", default=None, coerce=str
             ),
             "sub_id": self.current_record.record.metadata.best(
-                "CNODCObservationSubID", default=None, coerce=str
+                "CNODCObservationSID", default=None, coerce=str
+            ),
+            "version": self.current_record.record.metadata.best(
+                "CNODCVersion", default=None, coerce=int
             ),
             "data_mode": self.current_record.record.metadata.best(
                 "CNODCDataMode", default=None, coerce=str
             ),
-            "quality_checks": self.current_record.record.metadata.best(
-                "CNODCQualityFlags", default=None, coerce=int
-            ),
+            "quality_checks": qc_checks,
             "is_broadcast": self.current_record.record.metadata.best(
                 "CNODCIsBroadcast", default=None, coerce=int
             ),
@@ -167,6 +184,12 @@ class NODBDuplicateCheck(QualityController):
                 "CNODCSourceFile", default=None, coerce=str
             ),
         }
+
+    def build_relationship_candidate_list(
+        self,
+    ) -> list[tuple[str, datetime.date, RelationshipAction, bool]]:
+        results: list[tuple[str, datetime.date, RelationshipAction, bool]] = []
+        cached = self._extract_relationship_values(self.current_record.record)
         merged_from = self.current_record.record.metadata.best(
             "CNODCMergedFrom", default=None
         )
@@ -196,14 +219,15 @@ class NODBDuplicateCheck(QualityController):
                 if candidate_obs_id == cached["obs_id"]:
                     obs_id_match = True
             result = self._compare_candidate(candidate, cached)
-            results.append(
-                (
-                    candidate.observation_uuid,
-                    candidate.received_date,
-                    result,
-                    obs_id_match or result.is_reviewable(),
+            if result is not RelationshipAction.UNRELATED:
+                results.append(
+                    (
+                        candidate.observation_uuid,
+                        candidate.received_date,
+                        result,
+                        obs_id_match or result.is_reviewable(),
+                    )
                 )
-            )
         return results
 
     def _candidate_position_compatible(
@@ -256,49 +280,64 @@ class NODBDuplicateCheck(QualityController):
         self, candidate: RelationshipCandidate, cached: dict[str, t.Any]
     ) -> RelationshipAction:
 
-        # different sensor packages launched together (e.g. bottle vs CTD on a rosette)
-        sub_id = candidate.record.metadata.best(
-            "CNODCObservationSubID", default=None, coerce=str
+        obs_id = candidate.record.metadata.best(
+            "CNODCObservationID", default=None, coerce=str
         )
-        if sub_id and cached["sub_id"] and sub_id != cached["sub_id"]:
-            return RelationshipAction.SUPPLEMENTAL
+        if obs_id and cached["obs_id"]:
+            if cached["obs_id"] != obs_id:
+                return RelationshipAction.UNRELATED
 
-        # different data modes
-        data_mode = candidate.record.metadata.best(
-            "CNODCDataMode", default=None, coerce=str
-        )
-        if data_mode == "DM" and cached["data_mode"] == "RT":
-            return RelationshipAction.B_IS_DELAYED_MODE
-        if data_mode == "RT" and cached["data_mode"] == "DM":
-            return RelationshipAction.A_IS_DELAYED_MODE
+            # different sensor packages launched together (e.g. bottle vs CTD on a rosette)
+            sub_id = candidate.record.metadata.best(
+                "CNODCObservationSubID", default=None, coerce=str
+            )
+            if sub_id and cached["sub_id"] and sub_id != cached["sub_id"]:
+                return RelationshipAction.SUPPLEMENTAL
 
-        # one is a broadcast returning and the other is not
-        is_broadcast = candidate.record.metadata.best(
-            "CNODCIsBroadcast", default=None, coerce=int
-        )
-        if is_broadcast and not cached["is_broadcast"]:
-            return RelationshipAction.A_IS_BROADCAST
-        if cached["is_broadcast"] and not is_broadcast:
-            return RelationshipAction.B_IS_BROADCAST
+            # different data modes
+            data_mode = candidate.record.metadata.best(
+                "CNODCDataMode", default=None, coerce=str
+            )
+            if data_mode == "DM" and cached["data_mode"] == "RT":
+                return RelationshipAction.B_IS_DELAYED_MODE
+            if data_mode == "RT" and cached["data_mode"] == "DM":
+                return RelationshipAction.A_IS_DELAYED_MODE
 
-        # a correction from the source file
-        source_file = candidate.record.metadata.best(
-            "CNODCSourceFileIdentifier", default=None, coerce=str
-        )
-        source_version = candidate.record.metadata.best(
-            "CNODCSourceFileVersion", default=None, coerce=int
-        )
-        if (
-            source_file
-            and cached["source_file"]
-            and source_file == cached["source_file"]
-            and source_version is not None
-            and cached["source_version"] is not None
-        ):
-            if source_version > cached["source_version"]:
-                return RelationshipAction.B_IS_CORRECTION
-            elif source_version < cached["source_version"]:
-                return RelationshipAction.A_IS_CORRECTION
+            version = candidate.record.metadata.best(
+                "CNODCVersion", default=None, coerce=int,
+            )
+            # one is a broadcast returning and the other is not
+            is_broadcast = candidate.record.metadata.best(
+                "CNODCIsBroadcast", default=None, coerce=int
+            )
+            qc_flags: int | None = candidate.record.metadata.best(
+                "CNODCQualityFlags", default=None, coerce=int
+            )
+
+            if version is not None and cached["version"] is not None:
+                if version < cached["version"]:
+                    if bool(is_broadcast) == bool(cached["is_broadcast"]) and qc_flags == cached["quality_checks"]:
+                        return RelationshipAction.B_IS_CORRECTION
+                    else:
+                        return RelationshipAction.B_IS_NEWER
+                elif version > cached["version"]:
+                    if bool(is_broadcast) == bool(cached["is_broadcast"]) and qc_flags == cached["quality_checks"]:
+                        return RelationshipAction.A_IS_CORRECTION
+                    else:
+                        return RelationshipAction.A_IS_NEWER
+                else:
+                    a_not_in_b = cached["quality_checks"] & (~qc_flags)
+                    b_not_in_a = qc_flags & (~cached["quality_checks"])
+                    if is_broadcast and not cached["is_broadcast"]:
+                        return RelationshipAction.B_IS_BROADCAST
+                    elif cached["is_broadcast"] and not is_broadcast:
+                        return RelationshipAction.A_IS_BROADCAST
+                    elif a_not_in_b and not b_not_in_a:
+                        return RelationshipAction.A_IS_QC_VERSION
+                    elif b_not_in_a and not a_not_in_b:
+                        return RelationshipAction.B_IS_QC_VERSION
+        # TODO: we need to pass the version and file info in the observations
+
 
         # we're going to do a comparison
         results = self.compare_results(self.current_record.record, candidate.record)
