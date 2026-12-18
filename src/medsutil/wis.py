@@ -145,6 +145,8 @@ class WISMessage:
         if self.gts1_reporting_time:
             record.metadata["GTSHeaderTime"] = self.gts1_reporting_time
             record.metadata["WISTime"] = self.calculate_gts_header_date(str(self.gts1_reporting_time), self.received_date)
+        if self.gts1_optional_group:
+            record.metadata["GTSOptionalGroup"] = self.gts1_optional_group
         if self.wis2_topic:
             record.metadata["WIS2Topic"] = self.wis2_topic
         if self.wis2_pub_time:

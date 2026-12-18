@@ -337,21 +337,17 @@ class MedsConverter:
             )
             sr.quality_position = context.get_quality(lat, lon)
 
-        header = record.metadata.ideal("GTSHeader")
-
-        if header:
-            pieces = header.to_string().split(" ")
-            sr.gts_header_info = pieces[0]
-            sr.gts_source_node = pieces[1]
-            if (
-                record.metadata.has_value("GTSHeaderFullDate")
-                and record.metadata["GTSHeaderFullDate"].is_iso_datetime()
-            ):
-                sr.gts_bulletin_time = (
-                    record.metadata["GTSHeaderFullDate"]
-                    .to_datetime()
-                    .strftime("%Y%m%d%H%M")
-                )
+        sr.gts_header_info = record.metadata.best("GTSDesignator", default="")
+        sr.gts_source_node = record.metadata.best("GTSCentre", default="")
+        if (
+            record.metadata.has_value("WISTime")
+            and record.metadata["WISTime"].is_iso_datetime()
+        ):
+            sr.gts_bulletin_time = (
+                record.metadata["WISTime"]
+                .to_datetime()
+                .strftime("%Y%m%d%H%M")
+            )
 
         sr.iumsgno = 0
 
@@ -782,10 +778,10 @@ class MedsConverter:
             or station.gts_header_info
             or station.gts_source_node
         ):
-            # TODO: should we format bulletin time properly?
-            pr.metadata["GTSHeader"] = (
-                f"{station.gts_header_info or ''} {station.gts_source_node or ''} {station.gts_bulletin_time or ''}"
-            )
+            pr.metadata["GTSDesignator"] = station.gts_header_info
+            pr.metadata["GTSCentre"] = station.gts_source_node
+            pr.metadata["WISTime"] = station.gts_bulletin_time
+
 
         # TODO: surface group decode
         # TODO: profile decode
