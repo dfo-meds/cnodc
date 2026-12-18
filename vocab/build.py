@@ -294,7 +294,12 @@ with tempfile.TemporaryDirectory() as temp_dir:
 
             # Merge method
             if row.get("Merge Method", ""):
-                output.write(f'  cnodc:mergeMethod "{row.get("Merge Method")}" ;\n"')
+                output.write(f'  cnodc:mergeMethod "{row.get("Merge Method")}" ;\n')
+
+            if row.get("Decoders", ""):
+                for decoder in row.get("Decoders", "").split(";"):
+                    if decoder != "*":
+                        output.write(f'  cnodc:usedByDecoder "{decoder}" ;\n')
 
             # Mappings from the spreadsheet
             def _format_bufr_code(x: str) -> str:

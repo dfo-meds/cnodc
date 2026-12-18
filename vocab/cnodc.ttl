@@ -62,6 +62,14 @@ cnodc:allowedValue rdf:type rdf:Property ;
 cnodc:preferredUnit rdf:type rdf:Property ;
   rdfs:subClassOf cnodc:acceptsUnit .
 
+cnodc:mergeMethod rdf:type rdf:Property ;
+  rdfs:domain skos:Concept ;
+  rdfs:range skos:Literal .
+
+cnodc:usedByDecoder rdf:type rdf:Property ;
+  rdfs:domain skos:Concept ;
+  rdfs:range skos:Literal .
+
 cnodc:elementGroup rdf:type rdf:Property ;
   rdfs:domain skos:Concept ;
   rdfs:range skos:Literal .
