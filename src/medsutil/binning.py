@@ -40,6 +40,8 @@ def binned[T: BinnableValue](coordinate_values: list[list[T | None]],
            max_bins: int,
            primary_coordinate_index: int = 0,
            sort: SortMethod = SortMethod.NONE,
+           quantize_coordinates: bool = True,
+           quantize_values: bool = True,
            bin_method: BinningMethod = BinningMethod.EQUAL_FREQUENCY) -> tuple[list[list[T | None]], list[list[T | None]]]:
     list_size = None
     for x in (*coordinate_values, *parameter_values):
@@ -54,25 +56,30 @@ def binned[T: BinnableValue](coordinate_values: list[list[T | None]],
         keys = sorted(((value, idx) for idx, value in enumerate(coordinate_values[primary_coordinate_index])), reverse=sort is SortMethod.DESCENDING)
         coordinate_values, parameter_values = _sort_lists(coordinate_values, parameter_values, keys)
 
-    if bin_method is BinningMethod.NO_LOSS:
+    if bin_method is BinningMethod.EQUAL_FREQUENCY:
+        coordinate_values, parameter_values = _bin_equal_frequency(list_size, coordinate_values, parameter_values, max_bins)
+        list_size = len(coordinate_values)
+    elif bin_method is BinningMethod.EQUAL_SIZE:
+        coordinate_values, parameter_values = _bin_equal_size(list_size, coordinate_values, parameter_values, primary_coordinate_index, max_bins, sort_descending=sort is SortMethod.DESCENDING)
+        list_size = len(coordinate_values)
+
+    if quantize_coordinates:
         coordinate_values, parameter_values = _quantize_coordinates(
             list_size,
             coordinate_values,
             parameter_values
         )
         list_size = len(coordinate_values)
-        return _quantize_values(
+
+    if quantize_values:
+
+        coordinate_values, parameter_values = _quantize_values(
             list_size,
             coordinate_values,
             parameter_values
         )
-    elif bin_method is BinningMethod.EQUAL_FREQUENCY:
-        return _bin_equal_frequency(list_size, coordinate_values, parameter_values, max_bins)
-    elif bin_method is BinningMethod.EQUAL_SIZE:
-        return _bin_equal_size(list_size, coordinate_values, parameter_values, primary_coordinate_index, max_bins, sort_descending=sort is SortMethod.DESCENDING)
-    else:
-        raise ValueError(f"Invalid binning method {bin_method}")
 
+    return coordinate_values, parameter_values
 
 def _sort_lists(coordinate_values, parameter_values, keys_index):
     return [
@@ -88,21 +95,26 @@ def _bin_equal_frequency(list_size: int,
                          coordinate_values: list[list[BinnableValue | None]],
                          parameter_values: list[list[BinnableValue | None]],
                          max_bins: int) -> tuple[list[list[BinnableValue | None]], list[list[BinnableValue | None]]]:
-    items_per_bin = amath.ceil(list_size / max_bins)
-    if items_per_bin < 2:
+    items_per_bin = list_size / max_bins
+    if items_per_bin <= 1:
         return coordinate_values, parameter_values
     new_coords = [[] for _ in range(0, len(coordinate_values))]
     new_params = [[] for _ in range(0, len(parameter_values))]
 
-    for idx in range(0, list_size, items_per_bin):
+    last_idx = 0
+    idx = 0
+    while idx < list_size:
+        end_idx = round(idx + items_per_bin)
         for pos in range(0, len(new_coords)):
             new_coords[pos].append(_select(
-                coordinate_values[pos][idx:idx+items_per_bin]
+                coordinate_values[pos][last_idx:end_idx]
             ))
         for pos in range(0, len(new_params)):
             new_params[pos].append(_select(
-                parameter_values[pos][idx:idx+items_per_bin]
+                parameter_values[pos][last_idx:end_idx]
             ))
+        idx += items_per_bin
+        last_idx = end_idx
 
     return new_coords, new_params
 
@@ -118,7 +130,7 @@ def _bin_equal_size(list_size: int,
         raise ValueError("No values to bin on")
     min_value = float(min(coordinates))
     max_value = float(max(coordinates))
-    bin_size = (max_value - min_value) / (max_bins - 1)
+    bin_size = (max_value - min_value) / (max_bins - 2)
     by_bin: dict[int, tuple[list[list[BinnableValue | None]], list[list[BinnableValue | None]]]] = {}
     for idx in range(0, list_size):
         coord_value = coordinate_values[equal_size_coordinate_index][idx]

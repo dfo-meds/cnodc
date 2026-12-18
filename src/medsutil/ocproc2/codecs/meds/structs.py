@@ -5,7 +5,7 @@ import math
 import struct
 import typing as t
 
-from medsutil.binning import BinnableValue, BinningMethod, binned
+from medsutil.binning import BinnableValue, BinningMethod, binned, SortMethod
 from medsutil.byteseq import ByteSequenceReader
 
 
@@ -372,6 +372,10 @@ class ProfileRecord(_MedsEncodable):
 
 
 class ProfileInfoGroup(_MedsEncodable):
+    UPCAST = 1
+    DOWNCAST = 0
+    OTHER = None
+
     OCPROC_LEN = 13
     OCPROC_STRUCT = struct.Struct("<h4s3cf")
     OCPROC_MAX = [32767, 32767]
@@ -388,9 +392,10 @@ class ProfileInfoGroup(_MedsEncodable):
         super().__init__(*args, **kwargs)
         self.profiles: list[ProfileRecord] = []
         self.priority = 0
+        self.cast_dir: int | None = self.OTHER
 
     def normalize_group(
-        self, record_no, current_idx, worst_quality, station, fmt: MedsEncoding
+        self, record_no, current_idx, worst_quality, station, fmt: MedsEncoding, is_upcast: bool = False
     ):
         mx = (
             ProfileInfoGroup.OCPROC_MAX
@@ -461,9 +466,12 @@ class ProfileInfoGroup(_MedsEncodable):
         for value in values:
             binnable_coordinates.append(_MedsReadyValue(value.depth_pressure, value.depth_quality, accept_size=6 if fmt is MedsEncoding.MEDS_ASCII else 9))
             binnable_values.append(_MedsReadyValue(value.parameter_value, value.parameter_quality, accept_size=9))
-        # TODO: can we figure out if the profile is descending here?
-        # for GTSPP they're not, but we may have them in the future
-        binned_c, binned_v = binned([binnable_coordinates], [binnable_values], max_bins=bin_size, bin_method=method)
+        sort = SortMethod.NONE
+        if self.cast_dir == self.UPCAST:
+            sort = SortMethod.DESCENDING
+        elif self.cast_dir == self.DOWNCAST:
+            sort = SortMethod.ASCENDING
+        binned_c, binned_v = binned([binnable_coordinates], [binnable_values], max_bins=bin_size, bin_method=method, sort=sort)
         new_plg = []
         for idx in range(len(binned_c[0])):
             plg = ProfileLevelGroup()

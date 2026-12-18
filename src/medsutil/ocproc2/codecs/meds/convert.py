@@ -6,7 +6,6 @@ import yaml
 from autoinject import injector
 
 from medsutil.awaretime import AwareDateTime
-from medsutil.binning import binned, BinnableValue
 from medsutil.ocproc2 import AbstractElement, BaseRecord
 from medsutil.ocproc2.codecs.meds.structs import (
     HistoryGroup,
@@ -529,6 +528,14 @@ class MedsConverter:
         if "PROFILE" in context.record.subrecords:
             for rs in context.record.subrecords["PROFILE"].values():
                 with context.recordset_context(rs, "PROFILE"):
+                    # TODO: is this a reasonable default?
+                    cast_raw_dir = context.recordset.metadata.best("ProfileDirection", coerce=str, default="down")
+                    if cast_raw_dir == "down":
+                        cast_dir = ProfileInfoGroup.DOWNCAST
+                    elif cast_raw_dir == "up":
+                        cast_dir = ProfileInfoGroup.UPCAST
+                    else:
+                        cast_dir = ProfileInfoGroup.OTHER
                     for pcode in self.code_map.pcode_list_for_encode(False, True):
                         prof_values, d_values, prof_priority, d_type = (
                             self._get_profile_values(pcode, context)
@@ -543,6 +550,7 @@ class MedsConverter:
                                 d_type,
                                 sr,
                                 context,
+                                cast_dir
                             )
         return pcodes
 
@@ -557,8 +565,10 @@ class MedsConverter:
         depth_type: str,
         sr: StationRecord,
         context: OPSContext,
+        cast_dir: int | None = None
     ):
         pig = ProfileInfoGroup()
+        pig.cast_dir = cast_dir
         pig.profile_type = pcode
         pig.is_duplicate = False  #  I don't think we ever get a duplicate profile in the current system, but maybe we should consider?
         digit_indicator = context.recordset.metadata.best(
