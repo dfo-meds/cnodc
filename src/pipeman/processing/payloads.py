@@ -49,6 +49,7 @@ class Payload(CachedObjectMixin, DataDictObject):
         correlation_id: str | None = None,
         subqueue_name: str | None = None,
         tag: str | None = None,
+        queue_uuid: str | None = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -57,6 +58,7 @@ class Payload(CachedObjectMixin, DataDictObject):
         self._deduplicate_key = deduplicate_key or None
         self._correlation_id = correlation_id or None
         self._tag = tag or None
+        self._uuid = queue_uuid or None
 
     @property
     def tag(self) -> str | None:
@@ -122,6 +124,10 @@ class Payload(CachedObjectMixin, DataDictObject):
         self.set_metadata(
             "followup-queue", str(followup_queue) if followup_queue else None
         )
+
+    def renew(self, db: interface.NODBInstance):
+        if self._uuid:
+            db.fast_renew_queue_item(self._uuid)
 
     def enqueue(
         self,
@@ -205,6 +211,7 @@ class Payload(CachedObjectMixin, DataDictObject):
         payload.deduplicate_key = queue_item.unique_item_name
         payload.subqueue_name = queue_item.subqueue_name
         payload._tag = queue_item.tag
+        payload._uuid = queue_item.queue_uuid
         return payload
 
 
